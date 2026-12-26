@@ -1,5 +1,5 @@
 'use strict';
-/* Inkfall: everyone who moves. Wardens and villagers by day, the Hollow Host and storm-kites by night. */
+/* Inkfall: everyone who moves. Wardens, villagers and the bell dragon by day, the Hollow Host by night. */
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xf3dcae, 55, 118);
@@ -53,6 +53,7 @@ function makePerson(o) { // robe-shaped figures: no legs, just hem and sandals
   if (o.hat === 'fur') parts.push([G.cyl(.27, .3, .2), 0xf4f3ea, [0, 1.56, 0]], [G.ball(.24), o.trim, [0, 1.68, 0], [0, 0, 0], [1, .6, 1]]);
   if (o.hat === 'wrap') parts.push([G.cyl(.255, .265, .13), o.trim, [0, 1.54, 0]], [G.ball(.23), o.trim, [0, 1.58, -.01], [0, 0, 0], [1, .7, 1]]);
   if (o.hat === 'goggles') parts.push([G.ball(.25), o.trim, [0, 1.46, -.05], [0, 0, 0], [1, .85, .95]], ...[-1, 1].map(k => [G.cyl(.075, .085, .07, 8), 0x7ff0c4, [.095 * k, 1.55, .19], [1.2, 0, 0]]), [G.cyl(.012, .012, .26, 4), 0xb8703f, [.2, 1.72, -.05], [0, 0, -.3]], [G.ball(.04), 0xffc35c, [.24, 1.85, -.05]]);
+  if (o.hat === 'hood') parts.push([G.ball(.27), o.cape, [0, 1.42, -.06], [0, 0, 0], [1, 1.05, .95]], [G.cone(.17, .42, 6), o.cape, [0, 1.72, -.2], [-.9, 0, 0]], [G.cone(.09, .26, 4), 0xe3b04b, [.17, 1.62, .04], [.2, 0, -.6], [1, 1, .4]]);
   if (o.warden) parts.push( // half-cape, collar and a crescent back-blade
     [G.cyl(.25, .47, .62, 7), o.cape, [0, .92, -.07], [.08, 0, 0], [1, 1, .9]], [G.cyl(.21, .24, .17), o.cape, [0, 1.2, 0]],
     [new THREE.TorusGeometry(.34, .03, 4, 12, 3.4), 0xdfe6e8, [0, .98, -.36], [0, 0, .7]], [G.ball(.07, 0), o.trim, [0, 1.13, .22]]);
@@ -112,7 +113,7 @@ function stepMotes(dt, c, t, night) {
   for (let i = 0; i < MN; i++) {
     const j = i * 3, f = q.fall * (.6 + (i % 7) * .12);
     mp[j] = wrap(mp[j] + (Math.sin(t * .7 + i) * .7 + .5) * dt, c.x, 24); mp[j + 1] = wrap(mp[j + 1] + f * dt, c.y, 13); mp[j + 2] = wrap(mp[j + 2] + Math.cos(t * .5 + i * 2) * .6 * dt, c.z, 24);
-    const d = 1 - night * .45; mc[j] = q.mote[0] * d; mc[j + 1] = q.mote[1] * d; mc[j + 2] = q.mote[2] * d; ms[i] = mp[j + 1] > hmap[clamp(mp[j] | 0, 0, W - 1) + clamp(mp[j + 2] | 0, 0, D - 1) * W] ? .075 : 0;
+    const d = 1 - night * .45; mc[j] = q.mote[0] * d; mc[j + 1] = q.mote[1] * d; mc[j + 2] = q.mote[2] * d; ms[i] = q === WOOD || mp[j + 1] > hmap[clamp(mp[j] | 0, 0, W - 1) + clamp(mp[j + 2] | 0, 0, D - 1) * W] ? .075 : 0;
   }
   for (const k of ['position', 'col', 'size']) mGeo.attributes[k].needsUpdate = true;
 }
@@ -124,41 +125,48 @@ const WARDENS = [
   { name: 'Orra', title: 'Kilnfold warden', robe: 0x5a3430, cape: 0xe0a34e, trim: 0xd8432b, hat: 'wrap', realm: 2 },
   { name: 'Tamsin', title: 'Reedmere warden', robe: 0x3f6450, cape: 0xbfcf74, trim: 0xe9d19a, hat: 'cone', realm: 3 },
   { name: 'Ilex', title: 'Arclight engineer', robe: 0x2f5a5e, cape: 0xd08a5a, trim: 0x7ff0c4, hat: 'goggles', realm: 4 },
+  { name: 'Linden', title: 'Whispering Woods warden', robe: 0x4a4038, cape: 0x7fa64e, trim: 0xffc98a, hat: 'hood', realm: 5 },
 ];
 const FOLK = {
   names: ['Bexley', 'Oduya', 'Marrow', 'Pim', 'Isolde', 'Quill', 'Tovi', 'Juniper', 'Wren', 'Hask', 'Lumi', 'Corin', 'Dova', 'Fenn', 'Nadi', 'Ottoline', 'Sable', 'Yarrow'],
   robes: [0xc9673f, 0x4f7f86, 0x86a85c, 0xe0a34e, 0x7a5f86, 0x2f5673, 0xb9656e], trims: [0xf7ecd0, 0x24465f, 0xe9d19a, 0xd8432b],
-  town: ['When the sun drops, we go indoors. You should stand by a lantern.', 'The Hollow Host cannot bear lantern light. Ring your camp with it.', 'Four shrines went cold the same night. Now ink walks around wearing masks.',
-    'Hear thunder? Get a roof over your head. Storm-kites strike whatever is highest.', 'Rest at the tower bell if you want to wait for dusk or dawn.', 'Two timber and a drop of ink make a pair of lanterns. Spirit oil, basically.',
+  town: ['When the sun drops, we go indoors. You should stand by a lantern.', 'The Hollow Host cannot bear lantern light. Ring your camp with it.', 'The shrines went cold the same night. Now ink walks around wearing masks.',
+    'Have you met Carillon? The big dragon on the plaza. She is gentle, go and say good morning.', 'Rest at the tower bell if you want to wait for dusk or dawn.', 'Two timber and a drop of ink make a pair of lanterns. Spirit oil, basically.',
     'Wild grain makes rice cakes. Rice cakes make brave people.'],
   realm: [
     ['The petals never stop here. We sweep them just to feel useful.', 'Our shrine wants blossom, a good armful of it.', 'Climb to the canopy. You can see all four realms on a clear morning.'],
     ['Mind the lake ice. It holds, mostly.', 'The shrine wants blue ice and ink from the Host.', 'Starstone hides deep, under the old slate.'],
-    ['The terraces stay warm from below. Good for clay, bad for sandals.', 'Emberstone glows in the cliff faces. The shrine is hungry for it.', 'Fire our clay and you have roof tile. Lightning hates roof tile.'],
+    ['The terraces stay warm from below. Good for clay, bad for sandals.', 'Emberstone glows in the cliff faces. The shrine is hungry for it.', 'Fire our clay and you have roof tile. Best roofs in six realms.'],
     ['Cut bamboo grows on you. Not literally. Mostly.', 'Our shrine takes bamboo and a little ink.', 'Tamsin runs across the water every morning. Show-off.'],
     ['Welcome to Arclight. The tide turns the wheels and the wheels light the lamps.', 'Stand on a yellow spring pad. Go on. Then lean toward the next ledge.', 'The pips deliver parcels all day and chase ink spirits all night. We only asked for the parcels.'],
+    ['Keep your voice down. The trees repeat everything.', 'Our shrine sits inside the Listening Tree. It wants glowcaps, the little lit ones on the forest floor.', 'Shelf caps wind all the way up the great trunk. The bridges start halfway.'],
   ],
+  moths: ['Psst. Starstone sleeps deep, under the old slate.', 'Psst. Spirits hate lantern light. Carry some.', 'Psst. The top deck is worth the climb.', 'Psst. Somebody in Hearthbell snores. We will not say who.', 'Psst. Under a leaf, everyone is the same size.'],
   pips: ['Beep. Parcel for you. Contents: good luck.', 'Boop. This unit has counted every lamp. There are many lamps.', 'Whirr. Ink spirits detected at night. Zapping is polite and brief.', 'Ping. You are taller than a parcel. Filing you under friend.'],
 };
 const folk = [];
 function addFolk(o, x, z, lines, roam, body) {
-  const y = groundY(x, z), g = body || makePerson(o);
+  const y = standY(x, z), g = body || makePerson(o);
   const f = { kind: 'folk', g, name: o.name, title: o.title || 'Villager', warden: o.warden, realm: o.realm, lines, li: 0, home: V3(x + .5, y, z + .5), p: V3(x + .5, y, z + .5), v: V3(), hw: .3, h: 1.6, t: rnd(10), wait: rnd(3), dir: rnd(6.28), roam, away: false, spar: o.spar };
   scene.add(g); folk.push(f); return f;
 }
-function openSpot(x, z, r) { for (let i = 0; i < 40; i++) { const a = rnd(6.28), d = rnd(r * .4, r), X = Math.round(x + Math.cos(a) * d), Z = Math.round(z + Math.sin(a) * d), y = groundY(X, Z); if (hmap[X + Z * W] === y - 1 && y > SEA && Math.abs(y - groundY(x + 6, z)) < 3) return [X, Z]; } return [Math.round(x + 5), Math.round(z)]; }
+function openSpot(x, z, r) { for (let i = 0; i < 40; i++) { const a = rnd(6.28), d = rnd(r * .4, r), X = Math.round(x + Math.cos(a) * d), Z = Math.round(z + Math.sin(a) * d), y = standY(X, Z), wood = zoneAt(X, Z) === 3; if (wood ? y === WOOD.base + 1 && !get(X, y, Z) && !get(X, y + 1, Z) : hmap[X + Z * W] === y - 1 && y > SEA && Math.abs(y - groundY(x + 6, z)) < 3) return [X, Z]; } return [Math.round(x + 5), Math.round(z)]; }
 function populate() {
   folk.forEach(f => scene.remove(f.g)); folk.length = 0;
   const names = FOLK.names.slice(), someone = () => ({ name: names.shift() || 'Traveller', robe: pick(FOLK.robes), trim: pick(FOLK.trims), hat: pick(['cone', 'bun', 'wrap', 'cone']), size: rnd(.86, 1.02) });
   for (let i = 0; i < 6; i++) { const s = openSpot(MID, MID, 15); addFolk(someone(), s[0], s[1], [FOLK.town[i], FOLK.town[(i + 3) % 7]], 7); }
   SHRINES.forEach((q, r) => {
-    for (let i = 0; i < 3; i++) { const s = openSpot(q.x, q.z, 7.5); addFolk(r === 4 ? { ...someone(), hat: 'goggles', trim: pick([0xd08a5a, 0x4fd6ae]) } : someone(), s[0], s[1], FOLK.realm[r].slice(i).concat(FOLK.realm[r].slice(0, i)), 5); }
-    const w = WARDENS[r]; addFolk({ ...w, warden: true }, q.x + 5, q.z, null, 1.5);
+    for (let i = 0; i < 3; i++) { const s = r === 5 ? openSpot(q.x, q.z + 17, 8) : openSpot(q.x, q.z, 7.5); addFolk(r === 4 ? { ...someone(), hat: 'goggles', trim: pick([0xd08a5a, 0x4fd6ae]) } : someone(), s[0], s[1], FOLK.realm[r].slice(i).concat(FOLK.realm[r].slice(0, i)), 5); }
+    const w = WARDENS[r]; addFolk({ ...w, warden: true }, q.x + (r === 5 ? 3 : 5), q.z + (r === 5 ? 13 : 0), null, 1.5);
   });
   for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28 + .6, f = addFolk({ name: `Pip ${['One', 'Two', 'Six', 'Nine', 'Eleven'][i]}`, title: 'Courier robot' }, Math.round(REALMS[4].x + Math.cos(a) * 19), Math.round(REALMS[4].z + Math.sin(a) * 19), [FOLK.pips[i % 4], FOLK.pips[(i + 1) % 4]], 6, makePip()); f.always = f.pip = true; f.zap = 0; }
+  ['Hush', 'Flit', 'Sigh', 'Lull', 'Rustle'].forEach((name, i) => { // lantern moths: three on the forest floor, two up on the lookouts
+    const n = NESTS[i % 4], f = i < 3 ? addFolk({ name, title: 'Lantern moth' }, WOOD.x + [-9, 11, 5][i], WOOD.z + [19, 14, 27][i], [FOLK.moths[i], FOLK.moths[(i + 3) % 5]], 7, makeMoth()) : addFolk({ name, title: 'Lantern moth' }, n.x + 3, n.z, [FOLK.moths[i], FOLK.moths[(i + 2) % 5]], 4, makeMoth());
+    if (i > 2) f.p.y = f.home.y = DECK + 1; f.always = f.pip = f.moth = true; f.zap = Infinity;
+  });
   // two wardens train on the plaza each morning
   const a = addFolk({ ...WARDENS[0], name: 'Ruka', title: 'Bell warden', realm: undefined, robe: 0x24465f, cape: 0xd8432b, warden: true, spar: 1 }, MID + 7, MID - 1, ['Morning drills. Left mouse swings your blade, F throws a star.', 'Press Space twice to leap again in midair. Shift dashes.'], 0);
-  const b = addFolk({ ...WARDENS[1], name: 'Edda', title: 'Bell warden', realm: undefined, robe: 0x4a3a5e, cape: 0xe9d19a, warden: true, hat: 'cone', spar: 1 }, MID + 7, MID + 1, ['At night we hold the lantern line. Out there, it is up to you.', 'Relight all four shrines and even the storm-kites will listen to you.'], 0);
+  const b = addFolk({ ...WARDENS[1], name: 'Edda', title: 'Bell warden', realm: undefined, robe: 0x4a3a5e, cape: 0xe9d19a, warden: true, hat: 'cone', spar: 1 }, MID + 7, MID + 1, ['At night we hold the lantern line. Out there, it is up to you.', 'Relight the four old shrines and Carillon will hear you call from anywhere.'], 0);
   a.dir = 0; b.dir = Math.PI;
 }
 function stepFolk(dt, night, player) {
@@ -180,7 +188,7 @@ function stepFolk(dt, night, player) {
       if (f.walk) { f.walk = false; f.wait = rnd(1, 4); f.v.x = f.v.z = 0; }
       else if (f.roam) { f.walk = true; f.wait = rnd(1.5, 4); f.dir = f.p.distanceTo(f.home) > f.roam ? Math.atan2(f.home.x - f.p.x, f.home.z - f.p.z) : rnd(6.28); }
     } else if (f.walk) { f.v.x = Math.sin(f.dir) * 1.3; f.v.z = Math.cos(f.dir) * 1.3; move = 1; }
-    f.v.y -= 22 * dt; moveBody(f, dt); if (f.wall && f.ground && f.walk) f.v.y = 7.6;
+    f.v.y -= 22 * dt; moveBody(f, dt); dragonNudge(f, 3, dt); if (f.wall && f.ground && f.walk) f.v.y = 7.6;
     if (get(f.p.x | 0, f.p.y | 0, f.p.z | 0) === B.WATER) { f.p.copy(f.home); f.v.set(0, 0, 0); }
     f.g.position.copy(f.p); let d = f.dir - f.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); f.g.rotation.y += d * Math.min(1, dt * 8); swing(f.g, f.t, move);
   }
@@ -195,6 +203,15 @@ function makePip() {
   ]);
   b.add(new THREE.Mesh(merge([[G.ball(.085), 0x9dffd8, [0, .07, .32]], [G.ball(.06), 0xffc35c, [0, .55, 0]]]), glowMat)); g.add(b); g.body = b; return g;
 }
+function makeMoth() { // a folded-paper moth with a lantern for a belly
+  const g = new THREE.Group(), b = model([
+    [G.ball(.2, 1), 0xf7ecd0, [0, .1, .18], [0, 0, 0], [1.1, .95, 1]], [G.ball(.2, 1), 0xb98655, [0, .02, -.08], [0, 0, 0], [1.05, 1, 1.1]], [G.ball(.045, 0), INK, [-.09, .14, .35]], [G.ball(.045, 0), INK, [.09, .14, .35]],
+    ...[-1, 1].flatMap(k => [[G.cyl(.01, .018, .34, 4), INK, [.12 * k, .38, .24], [.4, 0, -.5 * k]], [G.ball(.045), 0xe58a4e, [.21 * k, .53, .31]]]),
+  ]);
+  b.add(new THREE.Mesh(merge([[G.cyl(.13, .17, .3, 8), 0xffd98a, [0, -.12, -.3], [.7, 0, 0]], [G.ball(.1), 0xffe9b8, [0, -.26, -.42]]]), glowMat));
+  g.wings = [1, -1].map(k => { const w = model([[G.cyl(.5, .5, .025, 9), 0xe58a4e, [.55 * k, 0, .08], [0, 0, 0], [1.1, 1, .75]], [G.cyl(.33, .33, .035, 9), 0xf7ecd0, [.6 * k, 0, .08], [0, 0, 0], [1.1, 1, .7]], [G.cyl(.13, .13, .045, 8), 0x3b6f5c, [.66 * k, 0, .08]], [G.cyl(.32, .32, .025, 8), 0xc9913a, [.42 * k, -.01, -.38], [0, 0, 0], [1, 1, .9]]]); w.position.set(.1 * k, .1, 0); b.add(w); return w; });
+  g.add(b); g.body = b; g.scale.setScalar(1.15); return g;
+}
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 function stepPip(f, dt, night, player) {
   const far = f.p.distanceTo(player.p); f.g.visible = far < 105; if (far > 70) return;
@@ -205,6 +222,7 @@ function stepPip(f, dt, night, player) {
   }
   if (night && (f.zap -= dt) < 0) { const e = hollows.find(e => e.p.distanceTo(f.p) < 9); if (e) { f.zap = 1.6; hurtHollow(e, 2, 0, 0); skyBolt(V3(f.p.x, f.p.y + 1.2, f.p.z), V3(e.p.x, e.p.y + .8, e.p.z), .12); } }
   f.g.position.set(f.p.x, f.p.y + 1.15 + Math.sin(f.t * 2.4) * .12, f.p.z); f.g.rotation.y += Math.atan2(Math.sin(f.dir - f.g.rotation.y), Math.cos(f.dir - f.g.rotation.y)) * Math.min(1, dt * 6); f.g.body.rotation.z = Math.sin(f.t * 1.7) * .08;
+  if (f.moth) { const a = Math.sin(f.t * 13) * .75; f.g.wings[0].rotation.z = a; f.g.wings[1].rotation.z = -a; if (Math.random() < dt * 2) puff(f.p.x, f.g.position.y - .3, f.p.z, 0xffdc9a, 1, { g: .5, speed: .3, size: .07, life: 1.4 }); }
 }
 
 /* ---------- the kind dead ---------- */
@@ -226,7 +244,7 @@ function makeGhost(o) { // rounded shawls that thin into a trailing ribbon, clos
 const DEAD = [
   { name: 'Grandmother Ash', title: 'Weaver, long ago', look: 'bun', robe: 0xb9d8d4, shawl: 0xe8c9b8, lines: ['Oh, you came early, dear. Never mind. Nothing hurts here.', 'I wove the banners in Hearthbell. Are they still up? Good.'] },
   { name: 'Bram', title: 'Ferryman', look: 'cap', robe: 0xa9c8d8, shawl: 0x6f9ab0, lines: ['Easy now. Everyone wobbles the first time.', 'I rowed people across Reedmere for fifty years. This is just one more crossing.'] },
-  { name: 'Little Noor', title: 'Kite flyer', look: 'flower', size: .72, robe: 0xd8e6c4, shawl: 0xf0b8b0, lines: ['You can see me! Do you want to play tag? I always win, I go through trees.', 'The storm-kites wave at us sometimes. They are nicer than they look.'] },
+  { name: 'Little Noor', title: 'Hide-and-seek champion', look: 'flower', size: .72, robe: 0xd8e6c4, shawl: 0xf0b8b0, lines: ['You can see me! Do you want to play tag? I always win, I go through trees.', 'Carillon hums to us at night, from way up on the peaks. We hum back.'] },
   { name: 'Teodor', title: 'Baker', look: 'puff', robe: 0xe6dcc4, shawl: 0xc9b49a, lines: ['Sit, sit. I would offer you a rice cake, but you would drop it straight through me.', 'Eat before a fight next time, yes? Half of courage is lunch.'] },
   { name: 'Captain Vesper', title: 'Bell warden, retired', look: 'cap', robe: 0x9fb4cc, shawl: 0xc98a7a, lines: ['I fell to a Lank myself. Never saw the leap. Watch the legs, not the mask.', 'There is no shame in falling. I have checked with everyone here.'] },
   { name: 'Sister Wick', title: 'Lantern lighter', look: 'bun', robe: 0xcfe0c8, shawl: 0xe8d49a, lines: ['We light the willows so that nobody arrives in the dark.', 'Do you know what the spirits in masks are? People who got lost on the way here.'] },
@@ -255,15 +273,16 @@ function stepGhost(f, dt, player) {
 }
 
 /* ---------- moving scenery ---------- */
-const cityBits = new THREE.Group(), deadBits = new THREE.Group(), rotors = [], pods = [], floaters = []; scene.add(cityBits, deadBits);
+const cityBits = new THREE.Group(), deadBits = new THREE.Group(), beams = new THREE.Group(), beamMat = new THREE.MeshBasicMaterial({ color: 0xffeeb8, transparent: true, opacity: .1, side: THREE.DoubleSide, depthWrite: false, fog: false }), rotors = [], pods = [], floaters = []; scene.add(cityBits, deadBits, beams);
 function buildScenery() {
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, d = 13 + i * 5 % 27, m = new THREE.Mesh(new THREE.CylinderGeometry(.7, 1.5 + i % 3 * .5, 26, 7, 1, true), beamMat); m.position.set(WOOD.x + Math.cos(a) * d, WOOD.base + 12, WOOD.z + Math.sin(a) * d); m.rotation.z = .24; m.renderOrder = 5; beams.add(m); }
   TOWERS.forEach((t, i) => { if (i % 2) return; const m = model([0, 1, 2].flatMap(k => [[G.box(.35, .08, 3.4), 0xf7ecd0, [Math.sin(k * 2.094) * 1.7, 0, Math.cos(k * 2.094) * 1.7], [.22, k * 2.094, 0]]]).concat([[G.cyl(.25, .3, .5), 0xd08a5a]])); m.position.set(t.x + .5, REALMS[4].base + 4.6 + t.n * 8, t.z + .5); cityBits.add(m); rotors.push(m); });
   for (let i = 0; i < 5; i++) { const m = model([[G.ball(1, 1), [0xd8432b, 0xf7ecd0, 0xffc35c, 0x4fd6ae, 0x2f5673][i], [0, 0, 0], [0, 0, 0], [.85, .75, 1.5]], [G.ball(.8, 1), 0x9adfd6, [0, .28, .55], [0, 0, 0], [.85, .7, 1]], [G.box(2.3, .08, .5), 0xd08a5a, [0, -.1, -.3]], [G.cone(.28, .7, 6), 0xd08a5a, [0, 0, -1.6], [-1.57, 0, 0]]]); cityBits.add(m); pods.push(m); }
   const lamp = merge([[G.cyl(.3, .24, .6, 8), 0xffdf9e], [G.cyl(.32, .32, .06, 8), 0xd8432b, [0, .32, 0]], [G.cyl(.25, .25, .06, 8), 0xd8432b, [0, -.32, 0]]]);
   for (let i = 0; i < 46; i++) { const m = new THREE.Mesh(lamp, glowMat), a = rnd(6.28), d = rnd(9, 56); m.userData = { x: SPEC.x + Math.cos(a) * d, z: SPEC.z + Math.sin(a) * d, y: rnd(40), s: rnd(.35, .9) }; m.scale.setScalar(rnd(.6, 1.2)); deadBits.add(m); floaters.push(m); }
 }
 function stepScenery(dt, t, zone) {
-  cityBits.visible = zone !== 2; deadBits.visible = zone === 2;
+  cityBits.visible = zone !== 2; deadBits.visible = zone === 2; beamMat.opacity = .1 * (1 - U.uNight.value) * (.8 + .2 * Math.sin(t * .4)); beams.visible = zone === 3 && beamMat.opacity > .01;
   if (zone === 2) for (const m of floaters) { const u = m.userData; u.y = (u.y + dt * u.s) % 40; m.position.set(u.x + Math.sin(t * .3 + u.x) * 1.5, 18 + u.y, u.z + Math.cos(t * .25 + u.z) * 1.5); m.rotation.z = Math.sin(t + u.x) * .1; }
   else { rotors.forEach((m, i) => m.rotation.y += dt * (1.2 + i * .25)); pods.forEach((m, i) => { const a = t * .16 + i * 1.257, y = REALMS[4].base + 15 + Math.sin(t * .7 + i * 2) * 1.2; m.position.set(REALMS[4].x + .5 + Math.cos(a) * 28, y, REALMS[4].z + .5 + Math.sin(a) * 28); m.rotation.set(0, -a, -.12); }); }
 }
@@ -285,13 +304,12 @@ function makeHollow(kind) {
   const body = model(p.slice(0, -4), toonGlow); body.add(new THREE.Mesh(merge(p.slice(-4)), maskMat)); g.add(body); g.body = body; return g;
 }
 const hollows = [], bolts = [];
-const KS = 1.75; // storm-kite scale
 function spawnHollow(kind, x, y, z) {
   const k = HOST[kind], g = makeHollow(kind); scene.add(g); puff(x, y + .5, z, SHADE, 16, { g: -1, size: .28 });
-  const e = { kind, k, g, hp: k.hp, p: V3(x, y, z), v: V3(), hw: k.hw, h: k.h, t: rnd(10), cool: 1, hurt: 0, frozen: 0, burn: 0 }; hollows.push(e); return e;
+  const e = { kind, k, g, woke: false, hp: k.hp, p: V3(x, y, z), v: V3(), hw: k.hw, h: k.h, t: rnd(10), cool: 1, hurt: 0, frozen: 0, burn: 0 }; hollows.push(e); return e;
 }
 function hurtHollow(e, dmg, kx, kz) {
-  e.hp -= dmg; e.hurt = .18; e.v.x += kx * 7; e.v.z += kz * 7; e.v.y = Math.max(e.v.y, 3.5);
+  e.hp -= dmg; e.hurt = .18; e.woke = true; e.v.x += kx * 7; e.v.z += kz * 7; e.v.y = Math.max(e.v.y, 3.5);
   puff(e.p.x, e.p.y + e.h * .6, e.p.z, e.frozen > 0 ? 0xb4dde2 : SHADE, 9);
 }
 const lightningMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, side: THREE.DoubleSide, fog: false });
@@ -310,14 +328,15 @@ function stepHollows(dt, night, player, hooks) {
     const lit = lanternNear(e.p.x, e.p.y, e.p.z, 5.2);
     if (e.frozen > 0) { e.v.x = e.v.z = 0; }
     else {
-      const slow = e.hurt > 0 ? .1 : 1; let want = e.k.speed, sx = dx / d, sz = dz / d;
-      if (e.kind === 'drummer' && d < 11) want = d < 7 ? -e.k.speed : 0;
-      if (e.kind === 'lank' && e.ground && d < 7 && d > 3 && Math.random() < dt * 1.2) { e.v.y = 8; e.v.x = sx * 8; e.v.z = sz * 8; }
+      const slow = e.hurt > 0 ? .1 : 1; let want = e.k.speed, sx = dx / d, sz = dz / d; if (d < 6 || !hooks.hushed()) e.woke = true;
+      if (!e.woke) { const a = e.t * .3 + e.hw * 40; sx = Math.sin(a); sz = Math.cos(a); want *= .35; } // hush step: spirits wander until you are close
+      else if (e.kind === 'drummer' && d < 11) want = d < 7 ? -e.k.speed : 0;
+      if (e.woke && e.kind === 'lank' && e.ground && d < 7 && d > 3 && Math.random() < dt * 1.2) { e.v.y = 8; e.v.x = sx * 8; e.v.z = sz * 8; }
       const nx = e.p.x + sx * Math.sign(want) * 1.2, nz = e.p.z + sz * Math.sign(want) * 1.2;
       if (lit) { want = -Math.abs(want); e.hp -= dt * .8; if (Math.random() < .15) puff(e.p.x, e.p.y + 1, e.p.z, 0xffd98a, 1, { g: -2 }); }
       else if (lanternNear(nx, e.p.y, nz, 5.4)) { const a = Math.sin(e.t * .4 + i) > 0 ? 1 : -1; [sx, sz] = [-sz * a, sx * a]; want *= .6; }
       const f = Math.min(1, dt * 7 * slow); e.v.x += (sx * want - e.v.x) * f; e.v.z += (sz * want - e.v.z) * f;
-      if (e.cool < 0 && player.hp > 0) {
+      if (e.woke && e.cool < 0 && player.hp > 0) {
         if (e.kind === 'drummer') {
           if (d < e.k.reach + 3 && d > 2) {
             e.cool = 2.6; const m = new THREE.Mesh(boltGeo, boltMat); m.position.set(e.p.x, e.p.y + 1.1, e.p.z); scene.add(m);
@@ -346,92 +365,108 @@ function stepHollows(dt, night, player, hooks) {
 }
 const flashMat = new THREE.MeshBasicMaterial({ color: 0xffe9d0 }), iceMat = new THREE.MeshLambertMaterial({ color: 0xb4dde2, emissive: 0x3a7488 });
 
-/* ---------- storm-kites: ribbon-bodied thunder dragons ---------- */
-const kiteMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2f4c66 });
-const kites = [], SEG = 24, strikes = [], boltsSky = [];
-function makeKite(tone) {
-  const [c1, c2, c3] = tone, g = new THREE.Group(), seg = [];
-  const head = model([
-    [G.ball(.8, 1), c1, [0, 0, 0], [0, 0, 0], [.85, .7, 1.15]], [G.ball(.5, 1), c2, [0, -.12, .85], [0, 0, 0], [.95, .55, 1.1]], [G.ball(.45, 1), c1, [0, -.42, .55], [.25, 0, 0], [.9, .3, 1.3]],
-    ...[-1, 1].flatMap(s => [
-      [G.ball(.17), 0xfff3b0, [.45 * s, .28, .5]], [G.ball(.08), INK, [.53 * s, .29, .62]],
-      [G.cyl(.03, .1, 1.3, 5), 0xf7ecd0, [.38 * s, .85, -.35], [-.7, 0, -.35 * s]], [G.cyl(.02, .06, .6, 5), 0xf7ecd0, [.6 * s, 1.1, -.35], [.5, 0, -.9 * s]],
-      [G.cyl(.015, .05, 2, 4), 0xffb347, [.55 * s, -.15, 1.5], [1.2, 0, .8 * s]],
-      [G.cone(.35, 1, 3), c3, [.75 * s, .05, -.45], [-1.5, 0, -.8 * s], [1, 1, .25]],
-    ]),
-  ], kiteMat, inkLineBig);
-  head.scale.setScalar(KS); g.add(head);
-  for (let i = 1; i < SEG; i++) {
-    const r = (i < 4 ? .55 + i * .06 : .75 * (1 - (i - 4) / (SEG - 1)) + .1), p = [[G.cyl(r * .92, r, .95, 8), i % 2 ? c1 : c2, [0, 0, 0], [1.57, 0, 0]], [G.cone(r * .6, r * 1.3, 4), c3, [0, r * 1.05, 0], [-.4, 0, 0], [.3, 1, 1]]];
-    if (i === 5 || i === 9 || i === 13) for (const s of [-1, 1]) for (let k = 0; k < 4; k++) p.push([G.box(1.9 - k * .32, .05, .4), k % 2 ? c3 : 0xf7ecd0, [s * (r + .75 - k * .1), .1, -k * .36], [0, s * (.18 + k * .2), s * .12]]); // paper-fan fins
-    if (i === SEG - 1) for (let k = -2; k <= 2; k++) p.push([G.cone(.16, 1.8, 3), k % 2 ? c1 : c3, [k * .28, 0, -1], [-1.57, 0, k * .25], [1, 1, .4]]);
-    const m = model(p, kiteMat, inkLineBig); m.scale.setScalar(KS); g.add(m); seg.push(m);
-  }
-  scene.add(g); return { g, head, seg };
-}
-function addKite(i) {
-  const tone = [[0x4f7fc4, 0x8fd0de, 0xffb347], [0x8a5fb0, 0xe58f9b, 0x8fe0d2]][i % 2], m = makeKite(tone);
-  const k = { ...m, hp: 30, max: 30, i, p: V3(MID + 60 * (i ? 1 : -1), 95, MID), v: V3(0, 0, 8), trail: [], state: 'away', timer: rnd(3, 6), ang: rnd(6.28), hurt: 0, bite: 0 };
-  for (let j = 0; j < SEG * 10; j++) k.trail.push(k.p.clone()); m.g.visible = false; kites.push(k); return k;
-}
-const ringGeo = new THREE.RingGeometry(2.1, 2.5, 28).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: .9, side: THREE.DoubleSide, fog: false });
-function telegraph(x, z, from) { const m = new THREE.Mesh(ringGeo, ringMat); m.position.set(x, hmap[clamp(x | 0, 0, W - 1) + clamp(z | 0, 0, D - 1) * W] + 1.08, z); scene.add(m); strikes.push({ m, t: 1.25, from }); }
-function skyBolt(a, b, thin) {
-  const pos = [], n = 12, pts = []; for (let i = 0; i <= n; i++) { const k = i / n, j = i && i < n ? thin || 1.3 : 0; pts.push(V3(lerp(a.x, b.x, k) + rnd(-j, j), lerp(a.y, b.y, k), lerp(a.z, b.z, k) + rnd(-j, j))); }
-  for (let i = 0; i < n; i++) for (const [x, z] of thin ? [[.04, 0], [0, .04]] : [[.16, 0], [0, .16]]) { const p = pts[i], q = pts[i + 1]; pos.push(p.x - x, p.y, p.z - z, p.x + x, p.y, p.z + z, q.x + x, q.y, q.z + z, p.x - x, p.y, p.z - z, q.x + x, q.y, q.z + z, q.x - x, q.y, q.z - z); }
+/* ---------- sparks from the courier robots ---------- */
+const boltsSky = [];
+function skyBolt(a, b, j) {
+  const pos = [], n = 12, pts = []; for (let i = 0; i <= n; i++) { const k = i / n, w = i && i < n ? j : 0; pts.push(V3(lerp(a.x, b.x, k) + rnd(-w, w), lerp(a.y, b.y, k), lerp(a.z, b.z, k) + rnd(-w, w))); }
+  for (let i = 0; i < n; i++) for (const [x, z] of [[.04, 0], [0, .04]]) { const p = pts[i], q = pts[i + 1]; pos.push(p.x - x, p.y, p.z - z, p.x + x, p.y, p.z + z, q.x + x, q.y, q.z + z, p.x - x, p.y, p.z - z, q.x + x, q.y, q.z + z, q.x - x, q.y, q.z - z); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const m = new THREE.Mesh(g, lightningMat); m.frustumCulled = false; scene.add(m); boltsSky.push({ m, t: .22 });
 }
-const kv = V3(), kq = V3();
-function stepKites(dt, night, player, calm, hooks) {
-  for (const k of kites) {
-    k.timer -= dt; k.hurt -= dt; k.bite -= dt; k.ang += dt * .42 * (k.i ? -1 : 1);
-    const ridden = player.ride === k;
-    if (!ridden) {
-      if (!night && k.state !== 'away' && k.state !== 'come') { k.state = 'away'; k.timer = 4 + k.i * 38; }
-      if (k.state === 'away') {
-        kq.set(k.p.x + Math.cos(k.ang) * 30, 105, k.p.z + Math.sin(k.ang) * 30);
-        if (k.p.y > 90) { k.g.visible = false; if (night && k.timer < 0) { k.state = 'orbit'; k.timer = rnd(9, 14); k.hp = k.max; k.g.visible = true; k.p.set(player.p.x + Math.cos(k.ang) * 70, 80, player.p.z + Math.sin(k.ang) * 70); k.trail.forEach(t => t.copy(k.p)); hooks.sound('roar'); } }
-      } else if (k.state === 'orbit') {
-        kq.set(player.p.x + Math.cos(k.ang) * 24, Math.max(player.p.y, 22) + 15 + Math.sin(k.ang * 3) * 4, player.p.z + Math.sin(k.ang) * 24);
-        if (k.timer < 0) { if (calm) k.timer = 5; else if (Math.random() < .62) { k.state = 'storm'; k.shots = 3; k.timer = 0; } else { k.state = 'dive'; k.timer = 4.5; hooks.sound('roar'); } }
-      } else if (k.state === 'storm') {
-        kq.set(player.p.x + Math.cos(k.ang) * 16, player.p.y + 20, player.p.z + Math.sin(k.ang) * 16);
-        if (k.timer < 0) { if (k.shots-- > 0) { telegraph(player.p.x + player.v.x * .4, player.p.z + player.v.z * .4, k); k.timer = 1.1; } else { k.state = 'orbit'; k.timer = rnd(11, 17); } }
-      } else if (k.state === 'dive') {
-        kq.set(player.p.x, player.p.y + 1, player.p.z);
-        if (!calm && k.bite < 0 && k.p.distanceTo(kq) < 3) { k.bite = 2; hooks.hit(1.5, k.v.x / 14, k.v.z / 14, 'Storm-kite'); k.state = 'orbit'; k.timer = rnd(10, 15); }
-        if (k.timer < 0) { k.state = 'orbit'; k.timer = rnd(6, 9); }
-      } else if (k.state === 'come') {
-        kq.set(player.p.x, player.p.y + 2.5, player.p.z); if (k.p.distanceTo(kq) < 5) hooks.mount(k);
-      }
-      const speed = k.state === 'dive' ? 15 : k.state === 'come' ? 26 : 11;
-      kv.copy(kq).sub(k.p).normalize().multiplyScalar(speed); k.v.lerp(kv, Math.min(1, dt * (k.state === 'come' ? 4 : 1.5)));
-      const g = hmap[clamp(k.p.x | 0, 0, W - 1) + clamp(k.p.z | 0, 0, D - 1) * W] + 2; if (k.p.y < g) k.v.y = Math.max(k.v.y, 7);
-    }
-    k.p.addScaledVector(k.v, dt);
-    if (!k.g.visible) continue;
-    // body follows the head's trail at even spacing
-    if (k.trail[0].distanceTo(k.p) > .22) { const l = k.trail.pop(); l.copy(k.p); k.trail.unshift(l); }
-    k.head.position.copy(k.p); kv.copy(k.p).add(k.v); k.head.lookAt(kv);
-    let prev = k.p, acc = 0, want = .85 * KS, s = 0;
-    for (let j = 0; j < k.trail.length && s < k.seg.length; j++) {
-      const q = k.trail[j]; acc += prev.distanceTo(q);
-      if (acc >= want) { const m = k.seg[s], t = performance.now() / 260 - s * .5; m.position.copy(q); m.position.y += Math.sin(t) * .34; m.lookAt(s ? k.seg[s - 1].position : k.p); m.visible = true; s++; want += .8 * KS; }
-      prev = q;
-    }
-    for (; s < k.seg.length; s++) k.seg[s].visible = false;
-    k.head.material = k.hurt > 0 ? flashMat : kiteMat;
-    if (Math.random() < .25) { const m = pick(k.seg); if (m.visible) puff(m.position.x, m.position.y, m.position.z, 0xbdf3ff, 1, { g: 0, speed: 1, life: .4 }); }
+function stepBolts(dt) { for (let i = boltsSky.length - 1; i >= 0; i--) { const b = boltsSky[i]; b.t -= dt; b.m.visible = Math.random() < .8; if (b.t < 0) { scene.remove(b.m); b.m.geometry.dispose(); boltsSky.splice(i, 1); } } }
+
+/* ---------- Carillon, the bell dragon: one of a kind, on the plaza by day ---------- */
+const HIDE = 0x4aa68e, HIDE2 = 0x358272, CREAM = 0xf7ecd0, RUST = 0xe2703a, BRASS = 0xe0a34e, WOODY = 0x8a5a3e;
+function pleat(r0, r1, a) { // one flat wedge of a paper fan, pointing along +x
+  const g = G.box(1, .07, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const r = lerp(r0, r1, p.getX(i) + .5), t = p.getZ(i) * a; p.setXYZ(i, Math.cos(t) * r, p.getY(i), Math.sin(t) * r); } return g;
+}
+function makeDragon() {
+  const g = new THREE.Group(), big = p => model(p, toon, inkLineBig), hang = (to, m, x, y, z) => { m.position.set(x, y, z); to.add(m); return m; };
+  const pair = f => [-1, 1].flatMap(f);
+  const body = hang(g, big([
+    [G.ball(1.65, 2), HIDE, [0, 3.1, 1], [0, 0, 0], [1, 1.02, 1.15]], [G.ball(1.55, 2), HIDE, [0, 2.95, -.8], [0, 0, 0], [1, .95, 1.2]], [G.ball(1.4, 2), HIDE, [0, 2.95, -2.3], [0, 0, 0], [1, .98, 1.05]],
+    [G.ball(1.5, 2), CREAM, [0, 2.75, 1.25], [0, 0, 0], [.86, .98, 1.15]], [G.ball(1.4, 2), CREAM, [0, 2.45, -.7], [0, 0, 0], [.85, .9, 1.3]],
+    ...[1.9, .9, -.1, -1.1, -2.1, -3].map((z, i) => [G.cone(.42, 1.15 - i * .08, 5), RUST, [0, 4.75 - Math.abs(i - 1) * .13, z - .25], [-.75, 0, 0], [.45, 1, 1]]),
+    ...pair(k => [[2.7, .9], [3.5, .1], [2.9, -.9], [3.6, -1.7], [2.8, -2.5]].map(([y, z], i) => [G.ball(.24, 1), i % 2 ? 0x8fd6b8 : BRASS, [k * (1.5 - Math.abs(y - 3) * .22), y, z], [0, 0, 0], [.3, 1, 1]])),
+  ]), 0, 0, 0);
+  const legs = [[1.3, 3, 1.55, 1], [-1.3, 3, 1.55, 1], [1.25, 2.9, -2.1, 1.15], [-1.25, 2.9, -2.1, 1.15]].map(([x, y, z, w]) => hang(g, big([
+    [G.ball(.82 * w, 1), HIDE, [0, -.15, 0], [0, 0, 0], [.82, 1.15, 1]], [G.cyl(.42, .5, 1.7, 8), HIDE2, [0, -1.45, .05]], [G.cyl(.56, .5, .28, 8), CREAM, [0, -1.95, .06]], [G.ball(.62, 1), HIDE, [0, -y + .35, .3], [0, 0, 0], [1, .58, 1.3]],
+    ...[-1, 0, 1].map(i => [G.cone(.15, .42, 5), CREAM, [i * .34, -y + .2, 1.12 - Math.abs(i) * .1], [1.75, 0, 0]]),
+  ]), x, y, z));
+  const neck = []; let at = g;
+  for (let i = 0; i < 7; i++) {
+    const w = 1.02 - i * .075, m = big([[G.cyl(w * .92, w, 1.02, 10), i % 2 ? HIDE2 : HIDE, [0, .42, 0]], [G.cyl(w * .72, w * .78, .98, 8), CREAM, [0, .42, w * .36]], ...[-1, 0, 1].map(k => [G.cone(.3, 1.05 + (i % 2) * .25, 4), k ? RUST : 0xf0954e, [k * w * .5, .5, -w * .85], [-2.15, k * .3, 0], [1, 1, .5]])]);
+    hang(at, m, 0, i ? .85 : 3.75, i ? 0 : 1.9); neck.push(m); at = m;
   }
-  for (let i = strikes.length - 1; i >= 0; i--) {
-    const s = strikes[i]; s.t -= dt; s.m.scale.setScalar(.5 + .5 * Math.max(0, s.t / 1.25) + .12 * Math.sin(s.t * 30));
-    if (s.t < 0) {
-      const p = s.m.position; skyBolt(s.from.p, p); hooks.flash(); hooks.sound('thunder'); puff(p.x, p.y + .2, p.z, 0xbdf3ff, 22, { speed: 5 });
-      const roofed = hmap[(player.p.x | 0) + (player.p.z | 0) * W] > player.p.y + 1.5;
-      if (!roofed && Math.hypot(player.p.x - p.x, player.p.z - p.z) < 2.5) hooks.hit(2, 0, 0, 'Storm-kite');
-      for (const e of hollows) if (Math.hypot(e.p.x - p.x, e.p.z - p.z) < 2.8) hurtHollow(e, 6, 0, 0);
-      scene.remove(s.m); strikes.splice(i, 1);
+  const head = hang(at, big([
+    [G.ball(.86, 2), HIDE, [0, .25, .15], [0, 0, 0], [1, .84, 1.08]], [G.ball(.62, 2), HIDE, [0, .06, 1.05], [0, 0, 0], [.95, .66, 1.25]], [G.ball(.34, 1), 0x8fd6b8, [0, .34, 1.62], [0, 0, 0], [1.25, .6, .7]], [G.box(.95, .1, 1.5), CREAM, [0, -.22, 1.05]],
+    ...pair(k => [
+      [G.ball(.07), INK, [.2 * k, .5, 1.8]], [G.ball(.3, 1), HIDE2, [.52 * k, .78, .5], [0, 0, -.5 * k], [1.1, .35, 1.2]], [G.cone(.34, 1.25, 4), HIDE2, [1.02 * k, .32, -.3], [-.6, 0, -1.25 * k], [1, 1, .35]], [G.cone(.2, .85, 4), 0xf0a8ae, [1 * k, .34, -.24], [-.6, 0, -1.25 * k], [1, 1, .35]],
+      [G.cyl(.02, .06, 1.9, 4), BRASS, [.95 * k, -.12, 1.75], [.35, 0, -1.15 * k]],
+      [G.cyl(.09, .15, 1.1, 6), WOODY, [.46 * k, 1.35, -.15], [-.35, 0, -.35 * k]], [G.cyl(.05, .09, 1.05, 5), WOODY, [.95 * k, 2.2, -.45], [-.3, 0, -.6 * k]], [G.cyl(.04, .08, .85, 5), WOODY, [.55 * k, 2.2, .05], [.5, 0, .1 * k]], [G.cyl(.04, .07, .7, 5), WOODY, [.98 * k, 1.7, .05], [.4, 0, -1.1 * k]],
+      ...[[1.26, 2.72, -.6, .3], [1.05, 2.45, -.3, .22], [.5, 2.66, .26, .26], [1.34, 1.88, .2, .25], [.75, 1.85, -.4, .2]].map(([x, y, z, q], i) => [G.ball(q, 1), i % 2 ? 0xf7d3d2 : 0xf0a8ae, [x * k, y, z], [0, 0, 0], [1.15, .8, 1.15]]),
+    ]),
+    ...[-1, 0, 1].map(i => [G.cone(.3, 1, 4), i ? RUST : 0xf0954e, [i * .38, .72, -.6], [-1.9, i * .4, 0], [1, 1, .5]]),
+  ]), 0, .85, .1);
+  const eyes = hang(head, big(pair(k => [[G.ball(.23, 2), 0xfff6dc, [.62 * k, 0, 0], [0, 0, 0], [.6, 1, 1]], [G.ball(.14, 1), 0x7a4a1e, [.73 * k, 0, .06], [0, 0, 0], [.5, 1.1, 1]], [G.ball(.075, 1), INK, [.8 * k, .01, .08], [0, 0, 0], [.4, 1.3, 1]]])), 0, .5, .62);
+  const jaw = hang(head, big([[G.ball(.52, 1), CREAM, [0, -.08, .72], [0, 0, 0], [.85, .34, 1.4]], [G.cone(.2, .7, 5), RUST, [0, -.3, 1], [2.7, 0, 0], [1, 1, .6]]]), 0, -.24, .2);
+  const wings = [1, -1].map(k => {
+    const w = new THREE.Group(), flip = new THREE.Group(); flip.scale.x = k; flip.position.set(1.05 * k, 4.2, .5); g.add(flip); flip.add(w);
+    w.blades = [6, 6.8, 7.2, 7, 6.4, 5.5, 4.4].map((L, i) => { const o = L * .84, m = big([[pleat(.5, L * .5, .33), i % 2 ? 0xc43a25 : 0xd8432b], [pleat(L * .5, L * .72, .33), CREAM], [pleat(L * .72, o, .33), 0x24465f], [G.cyl(L * .15, L * .15, .03, 12), i % 2 ? BRASS : 0xf0b862, [o, 0, 0]], [G.cyl(.05, .1, L * .95, 5), WOODY, [L * .475, .08, 0], [0, 0, -1.571]]]); m.position.y = i * .08; w.add(m); return m; });
+    return w;
+  });
+  const tail = []; at = g;
+  for (let i = 0; i < 9; i++) {
+    const w = .98 - i * .09, p = [[G.cyl(w * .9, w, 1, 9), i % 2 ? HIDE2 : HIDE, [0, 0, -.42], [-1.571, 0, 0]], [G.cone(w * .42, w * 1.1, 4), RUST, [0, w * 1.02, -.5], [-.7, 0, 0], [.45, 1, 1]]];
+    if (i === 8) p.push([G.cyl(.05, .05, .5, 5), WOODY, [0, 0, -1.15], [1.571, 0, 0]], [G.cyl(.3, .62, .85, 10), BRASS, [0, -.32, -1.4]], [G.cyl(.68, .68, .14, 10), 0xc9893a, [0, -.74, -1.4]], [G.ball(.31), BRASS, [0, .1, -1.4]], [G.ball(.17), INK, [0, -.88, -1.4]], ...pair(k => [[G.cone(.3, 1.1, 4), RUST, [.42 * k, .2, -1.1], [-1.3, 0, -.9 * k], [1, 1, .4]]]));
+    const m = big(p); hang(at, m, 0, i ? 0 : 3.05, i ? -.85 : -3.1); tail.push(m); at = m;
+  }
+  scene.add(g); return { g, body, legs, neck, head, eyes, jaw, wings, tail };
+}
+const DRAGON_REST = [.8, -.05, -.38, -.42, -.28, -.1, 0], DRAGON_BOW = [-.5, .5, .7, .8, .7, .3, -.3], DRAGON_FLY = [1.2, .2, -.06, -.12, -.1, 0, 0];
+let dragon = null;
+function addDragon() { dragon = Object.assign(makeDragon(), { p: V3(LAIR.x, 20, LAIR.z), v: V3(), seat: V3(), near: V3(), yaw: LAIR.yaw, bank: 0, pitch: 0, fly: 0, bow: 0, look: 0, tilt: 0, state: 'home', t: 0, blink: 3, name: 'Carillon', title: 'Bell dragon' }); dragon.talk = { name: dragon.name, title: dragon.title, p: dragon.near, dragon: true }; }
+function settleDragon(night) { const k = dragon; k.state = night ? 'away' : 'home'; k.fly = night ? 1 : 0; k.v.set(0, 0, 0); k.bank = k.pitch = 0; k.yaw = LAIR.yaw; k.p.set(LAIR.x, night ? 95 : hmap[LAIR.x + LAIR.z * W] + 1, LAIR.z); }
+function dragonNudge(e, r, dt) { // keep feet out from under her
+  const k = dragon; if (!k || k.state !== 'home' || Math.abs(e.p.y - k.p.y) > 4) return; const S = Math.sin(k.yaw), C = Math.cos(k.yaw), t = clamp((e.p.x - k.p.x) * S + (e.p.z - k.p.z) * C, -3.2, 4.6), dx = e.p.x - k.p.x - S * t, dz = e.p.z - k.p.z - C * t, d = Math.hypot(dx, dz) || .01; if (d >= r) return;
+  const m = Math.min(r - d, dt * 9), x = e.p.x + dx / d * m, z = e.p.z + dz / d * m; if (!blocked(x, e.p.y, z, e.hw, e.h)) { e.p.x = x; e.p.z = z; }
+}
+const dg = V3(), turn = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, f);
+function stepDragon(dt, night, player, living, hooks) {
+  const k = dragon, ridden = player.ride === k, floor = hmap[LAIR.x + LAIR.z * W] + 1; k.t += dt;
+  if (!ridden) {
+    if (night && ['home', 'arrive', 'come'].includes(k.state)) { k.state = 'leave'; if (living && k.p.distanceTo(player.p) < 90) hooks.sound('call'); }
+    if (!night && k.state === 'away') { k.state = 'arrive'; k.p.set(LAIR.x + 25, 78, LAIR.z - 75); k.v.set(0, 0, 0); } else if (!night && k.state === 'leave') k.state = 'arrive';
+    if (k.state === 'home') { k.v.set(0, 0, 0); k.p.set(LAIR.x, floor, LAIR.z); }
+    else if (k.state !== 'away') {
+      const flat = Math.hypot(LAIR.x - k.p.x, LAIR.z - k.p.z); let cap = 15;
+      if (k.state === 'arrive') dg.set(LAIR.x, floor + Math.min(18, Math.max(0, flat - 1) * .55), LAIR.z); else if (k.state === 'leave') dg.set(LAIR.x + 20, 105, LAIR.z - 95); else { dg.copy(player.p); dg.y += 1.5; cap = 27; }
+      dg.sub(k.p); const L = dg.length() || 1;
+      if (k.state === 'come' && (L < 6.5 || Math.hypot(player.p.x - k.p.x, player.p.z - k.p.z) < 5 && k.p.y - player.p.y < 26)) return hooks.mount(k); // she can scoop you up through the leaves
+      if (k.state === 'come' && (k.wait -= dt) < 0) { k.state = 'arrive'; hooks.lost(); }
+      if (k.state === 'arrive' && L < .5 && flat < .5) { k.state = 'home'; if (living && k.p.distanceTo(player.p) < 60) hooks.sound('bell'); }
+      if (k.state === 'leave' && k.p.y > 84) k.state = 'away';
+      k.v.lerp(dg.multiplyScalar(clamp(L * 1.1, 1.2, cap) / L), Math.min(1, dt * (L < 12 ? 4 : 1.8)));
+      const low = hmap[clamp(k.p.x | 0, 0, W - 1) + clamp(k.p.z | 0, 0, D - 1) * W] + 3; if (flat > 9 && k.p.y < low) k.v.y = Math.max(k.v.y, 9);
     }
   }
-  for (let i = boltsSky.length - 1; i >= 0; i--) { const b = boltsSky[i]; b.t -= dt; b.m.visible = Math.random() < .8; if (b.t < 0) { scene.remove(b.m); b.m.geometry.dispose(); boltsSky.splice(i, 1); } }
+  k.p.addScaledVector(k.v, dt); k.g.visible = living && k.state !== 'away' && k.p.distanceTo(player.p) < 150;
+  // pose: everything blends between resting (fly 0) and flying (fly 1)
+  const flatHome = Math.hypot(LAIR.x - k.p.x, LAIR.z - k.p.z), want = k.state === 'home' ? 0 : k.state === 'arrive' ? sstep(1, 9, k.p.distanceTo(dg.set(LAIR.x, floor, LAIR.z))) : 1; k.fly += clamp(want - k.fly, -dt * 1.3, dt * 1.8);
+  const F = smooth(k.fly), hs = Math.hypot(k.v.x, k.v.z), was = k.yaw; k.yaw = k.state === 'home' || k.state === 'arrive' && flatHome < 7 ? turn(k.yaw, LAIR.yaw, dt * 2.5) : hs > 1 ? turn(k.yaw, Math.atan2(k.v.x, k.v.z), dt * 3) : k.yaw;
+  k.bank += (clamp(Math.atan2(Math.sin(k.yaw - was), Math.cos(k.yaw - was)) / Math.max(dt, .001) * -.35, -.6, .6) * F - k.bank) * Math.min(1, dt * 3); k.pitch += ((hs > 1 ? clamp(-Math.atan2(k.v.y, hs) * .6, -.6, .6) : 0) * F - k.pitch) * Math.min(1, dt * 3);
+  const beat = Math.sin(k.t * 4.2), breath = Math.sin(k.t * 1.3); k.g.position.set(k.p.x, k.p.y - beat * .22 * F, k.p.z); k.g.rotation.set(k.pitch, k.yaw, k.bank, 'YXZ'); k.g.updateMatrixWorld();
+  k.seat.set(0, 4.35, -.4).applyMatrix4(k.g.matrixWorld);
+  const S = Math.sin(k.yaw), C = Math.cos(k.yaw), dx = player.p.x - k.p.x, dz = player.p.z - k.p.z, reach = clamp(dx * S + dz * C, -3, 5.5); k.near.set(k.p.x + S * reach, k.p.y, k.p.z + C * reach);
+  if (!k.g.visible) return;
+  const far = Math.hypot(dx, dz), side = Math.atan2(Math.sin(Math.atan2(dx, dz) - k.yaw), Math.cos(Math.atan2(dx, dz) - k.yaw)), sees = k.state === 'home' && far < 34;
+  k.bow += ((sees && far < 11 && Math.abs(side) < 1.7 ? 1 : 0) - k.bow) * Math.min(1, dt * 1.6); k.look += ((sees ? clamp(side, -1.5, 1.5) : Math.sin(k.t * .3) * .5 * (1 - F)) - k.look) * Math.min(1, dt * 2);
+  let sum = 0; k.neck.forEach((m, i) => { const a = lerp(lerp(DRAGON_REST[i], DRAGON_BOW[i], k.bow), DRAGON_FLY[i], F) + Math.sin(k.t * 1.3 - i * .6) * .018 + beat * .02 * F; sum += a; m.rotation.set(a, k.look / 7, 0); });
+  const eyeY = k.p.y + lerp(9.2, 4.9, k.bow), aim = sees ? Math.atan2(eyeY - player.p.y - 1.5, Math.max(2, far - 5)) : .08; k.tilt += (aim - k.tilt) * Math.min(1, dt * 2.5); k.head.rotation.set(-sum + lerp(k.tilt, .05, F), 0, Math.sin(k.t * .7) * .06 * (1 - F));
+  if ((k.blink -= dt) < -.14) k.blink = rnd(2, 5); k.eyes.scale.y = k.blink < 0 ? .12 : 1; k.jaw.rotation.x = k.talk.talking ? .16 + Math.sin(k.t * 9) * .12 : .05 + F * .08;
+  k.body.scale.set(1 + breath * .012, 1 + breath * .015, 1);
+  k.wings.forEach(w => { const open = lerp(.72 + breath * .03 + k.bow * .2, 1, F); w.rotation.set(lerp(1.18, -.08 + Math.cos(k.t * 4.2) * .12, F), lerp(.42, 0, F), lerp(.05, .18 + beat * .62, F)); w.blades.forEach((b, i) => { b.rotation.y = lerp(1.2 + i * .03, -.12 + i * .3, open); }); });
+  k.legs.forEach((m, i) => { m.rotation.x = F * (i < 2 ? 1.05 : 1.3) + beat * .05 * F; });
+  k.tail.forEach((m, i) => { m.rotation.set(lerp([-.42, -.2, .06, .14, .14, .1, .1, .16, .25][i], Math.sin(k.t * 2.4 - i * .5) * .1, F), lerp(.27, 0, F) + Math.sin(k.t * .9 - i * .55) * (.045 + .03 * F), 0); });
+  if (Math.random() < dt * 3) { k.head.getWorldPosition(dg); puff(dg.x, dg.y + 1.8, dg.z, pick([0xf0a8ae, 0xf7d3d2]), 1, { g: .7, speed: .6, size: .12, life: 3, spread: 4 }); }
 }

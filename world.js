@@ -1,15 +1,16 @@
 'use strict';
 /* Inkfall: world data, generation, meshing and the woodblock-print shaders. */
 
-const W = 256, D = 416, H = 60, SEA = 15, CS = 16, NC = W / CS, NCZ = D / CS, MID = 128;
-// zone 0: the four old realms, zone 1: Arclight across the southern sea, zone 2: the Spectral Land (reached only by gate)
-const zoneAt = (x, z) => z < 256 ? 0 : x < 128 ? 1 : 2;
+const W = 256, D = 576, H = 60, SEA = 15, CS = 16, NC = W / CS, NCZ = D / CS, MID = 128;
+// zone 0: the four old realms, zone 1: Arclight across the southern sea, zone 2: the Spectral Land (reached only by gate), zone 3: the Whispering Woods, further south
+const zoneAt = (x, z) => z < 256 ? 0 : z >= 416 ? 3 : x < 128 ? 1 : 2;
 
 /* ---------- blocks ---------- */
 const B = { AIR: 0, TURF: 1, LOAM: 2, SLATE: 3, SAND: 4, WATER: 5, TIMBER: 6, BLOSSOM: 7, SNOW: 8, NEEDLE: 9, CLAY: 10,
   OCHRE: 11, EMBER: 12, ICE: 13, BAMBOO: 14, PLANK: 15, TILE: 16, PAPER: 17, LANTERN: 18, STAR: 19, DEEP: 20, MAPLE: 21,
   GRAIN: 22, BEAM: 23, BELL: 24, BRAZIER: 25, LIT: 26, PATH: 27, MARSH: 28,
-  COPPER: 29, PLATE: 30, GLASS: 31, COIL: 32, LAMP: 33, SPRING: 34, CORE: 35, CORELIT: 36, MOSS: 37, HUSH: 38, PALE: 39, WILLOW: 40, LILY: 41, MOON: 42 };
+  COPPER: 29, PLATE: 30, GLASS: 31, COIL: 32, LAMP: 33, SPRING: 34, CORE: 35, CORELIT: 36, MOSS: 37, HUSH: 38, PALE: 39, WILLOW: 40, LILY: 41, MOON: 42,
+  BARK: 43, FERNTURF: 44, LITTER: 45, LEAF: 46, AMBER: 47, GLOWCAP: 48, SHELF: 49, STALK: 50, FERN: 51 };
 
 const DEF = [];
 const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
@@ -61,6 +62,16 @@ def(B.PALE, 'Ghostwood', 0xe6e2d2, 0xc9c8bc, .6, { glow: .16 });
 def(B.WILLOW, 'Lantern willow', 0xe6f7dc, 0xc4ecd4, .15, { glow: .58 });
 def(B.LILY, 'Hush lily', 0xffd9b8, 0x8fc4b0, .05, { solid: false, opaque: false, plant: true, drop: 'grain', place: false, glow: .5 });
 def(B.MOON, 'Moonstone', 0xfff3d6, 0xf0dfba, .8, { light: 7, glow: .7 });
+// Whispering Woods
+def(B.BARK, 'Whisperwood', 0x86664f, 0x6b4f43, .8);
+def(B.FERNTURF, 'Fern turf', 0x6f9a55, 0x7d5f47, .35, { drop: B.LOAM });
+def(B.LITTER, 'Leaf litter', 0xc98f4c, 0xa8743f, .3);
+def(B.LEAF, 'Whisper leaf', 0x5f9450, 0x477a48, .15);
+def(B.AMBER, 'Amber leaf', 0xe3b04b, 0xc9913a, .15);
+def(B.GLOWCAP, 'Glowcap', 0xffc46e, 0xf79a4a, .2, { opaque: false, box: [.14, .32, .14, .86, .68, .86], stem: [.37, 0, .37, .63, .34, .63], light: 6, glow: .8 });
+def(B.SHELF, 'Shelf cap', 0xe58a4e, 0xd4733f, .4);
+def(B.STALK, 'Cap stalk', 0xf3e6c4, 0xe6d3a6, .4);
+def(B.FERN, 'Fern', 0x8fbf5f, 0x4f8a4c, .05, { solid: false, opaque: false, plant: true, drop: 'grain', place: false });
 const OP = Uint8Array.from({ length: 64 }, (_, i) => DEF[i] && DEF[i].opaque ? 1 : 0);
 
 /* ---------- realms ---------- */
@@ -76,8 +87,10 @@ const REALMS = [
   { name: 'Arclight', x: 60, z: 330, base: 19, color: '#4fd6ae', need: B.COIL, count: 8, mote: [.62, 1, .85], fall: .5, core: 'dynamo', cold: B.CORE, on: B.CORELIT,
     skill: 'Arc hook', how: 'Press G to zip to whatever you are looking at.' },
   { name: 'Spectral Land', x: 196, z: 336, base: 30, color: '#fff3d6', mote: [.98, .95, .82], fall: .35 },
+  { name: 'Whispering Woods', x: 128, z: 496, base: 22, color: '#8fbf5f', need: B.GLOWCAP, count: 8, mote: [.93, .82, .42], fall: -.55,
+    skill: 'Hush step', how: 'Spirits no longer notice you until you come close or strike them.' },
 ];
-const SHRINES = REALMS.slice(0, 5), SPEC = REALMS[5];
+const SPEC = REALMS[5], WOOD = REALMS[6], SHRINES = REALMS.filter(q => q.skill);
 
 /* ---------- noise ---------- */
 let SEED = 1;
@@ -119,6 +132,8 @@ function groundY(x, z) { // first free cell above the highest solid block
   for (let y = H - 1; y > 0; y--) if (DEF[data[at(x, y, z)]].solid) return y + 1;
   return 1;
 }
+
+const standY = (x, z) => { const k = zoneAt(x, z); return k === 2 ? floorBelow(x, SPEC.base + 6, z) : k === 3 ? floorBelow(x, WOOD.base + 6, z) : groundY(x, z); }; // where someone would stand, ignoring canopies
 
 function generate(seed) {
   SEED = seed; data.fill(0); lights = []; wards = [];
@@ -171,7 +186,7 @@ function generate(seed) {
       else if (a > .87) put(x, h + 1, z, B.GRAIN);
     }
   }
-  village(); REALMS.slice(0, 4).forEach(shrine); arclight(); spectral();
+  village(); REALMS.slice(0, 4).forEach(shrine); arclight(); spectral(); woods();
   for (const k in edits) data[+k] = edits[k];
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) skyline(x, z);
   for (let i = 0; i < data.length; i++) if (DEF[data[i]].light) { lights.push(i); if (isWard(data[i])) wards.push(i); }
@@ -198,6 +213,7 @@ function disc(cx, y, cz, r, id) {
 function box(x0, y0, z0, x1, y1, z1, id) { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) put(x, y, z, id); }
 function roof(cx, y, cz, rx, rz, n) { for (let i = 0; i < n; i++) if (rx - i >= 0 && rz - i >= 0) box(cx - rx + i, y + i, cz - rz + i, cx + rx - i, y + i, cz + rz - i, B.TILE); }
 
+const LAIR = { x: MID - 18, z: MID + 2, yaw: 1.2 }; // where the bell dragon rests by day
 function village() {
   const g = 19;
   for (let z = -30; z <= 30; z++) for (let x = -30; x <= 30; x++) {
@@ -218,9 +234,9 @@ function village() {
   for (const [x, z] of [[-3, -3], [3, 3]]) put(MID + x + (x < 0 ? 1 : -1), g + 1, MID + z + (z < 0 ? 1 : -1), B.LANTERN);
   for (const [x, z, rx, rz] of [[-16, -13, 4, 3], [15, -14, 3, 4], [16, 12, 4, 3], [-15, 14, 3, 4], [-7, -22, 3, 2], [8, 22, 3, 2]]) house(MID + x, g, MID + z, rx, rz);
   for (const [x, z, alongX] of [[0, -27, 1], [0, 27, 1], [-27, 0, 0], [27, 0, 0]]) gate(MID + x, g + 1, MID + z, alongX);
-  for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2, x = MID + Math.round(Math.cos(a) * 23), z = MID + Math.round(Math.sin(a) * 23); post(x, g + 1, z); }
-  for (const [x, z] of [[-9, 8], [10, -7]]) cloudTree(MID + x, g + 1, MID + z, B.BLOSSOM);
-  ringGate(MID - 12, g, MID - 5, B.COPPER, B.COIL); ringGate(MID + 13, g, MID + 5, B.MOON, B.MOON);
+  for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2, x = MID + Math.round(Math.cos(a) * 23), z = MID + Math.round(Math.sin(a) * 23); if (Math.hypot(x - LAIR.x, z - LAIR.z) > 7) post(x, g + 1, z); }
+  for (const [x, z] of [[-6, 20], [21, -5]]) cloudTree(MID + x, g + 1, MID + z, B.BLOSSOM);
+  ringGate(MID - 12, g, MID - 5, B.COPPER, B.COIL); ringGate(MID + 13, g, MID + 5, B.MOON, B.MOON); ringGate(MID + 13, g, MID - 5, B.BARK, B.LEAF);
 }
 function ringGate(x, g, z, id, id2) { // a standing ring, sunk one block into the ground
   for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const d = Math.hypot(a, b); if (d >= 2.5 && d < 3.7) put(x + a, g + 3 + b, z, (a + b) & 1 ? id : id2); else if (d < 2.5) put(x + a, g + 3 + b, z, B.AIR); }
@@ -230,7 +246,7 @@ function ringGate(x, g, z, id, id2) { // a standing ring, sunk one block into th
 const TOWERS = [30, 60, 120, 150, 210, 240, 300, 330].map((a, i) => ({ x: Math.round(60 + Math.cos(a * Math.PI / 180) * 35), z: Math.round(330 + Math.sin(a * Math.PI / 180) * 35), n: 2 + (i * 5 % 3 ? 1 : 0) }));
 function arclight() {
   const { x: cx, z: cz, base: g } = REALMS[4];
-  for (let z = 256; z < D; z++) for (let x = 0; x < 128; x++) {
+  for (let z = 256; z < 416; z++) for (let x = 0; x < 128; x++) {
     const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz), cross = Math.abs(dx) < 3 || Math.abs(dz) < 3; realmMap[x + z * W] = 4;
     put(x, 0, z, B.DEEP); data[at(x, 0, z)] = B.DEEP;
     if (d > 50.5) { const h = 5 + Math.round(noise2(x * .08, z * .08, 70) * 4); box(x, 1, z, x, h, z, B.SAND); box(x, h + 1, z, x, SEA, z, B.WATER); continue; }
@@ -277,7 +293,7 @@ function arclight() {
 const ISLES = Array.from({ length: 7 }, (_, i) => { const a = i / 7 * Math.PI * 2 + .3; return { x: Math.round(196 + Math.cos(a) * 43), z: Math.round(336 + Math.sin(a) * 43), r: 9 + i * 5 % 3, y: 27 + i * 4 % 8 }; });
 function spectral() {
   const { x: cx, z: cz, base: g } = SPEC, all = [{ x: cx, z: cz, r: 27, y: g, main: true }, ...ISLES];
-  for (let z = 256; z < D; z++) for (let x = 128; x < W; x++) {
+  for (let z = 256; z < 416; z++) for (let x = 128; x < W; x++) {
     realmMap[x + z * W] = 5;
     for (const q of all) {
       const raw = Math.hypot(x - q.x, z - q.z), d = raw + (fbm(x * .07, z * .07, 90) - .5) * 8; if (d >= q.r) continue;
@@ -290,7 +306,7 @@ function spectral() {
     const n = Math.hypot(q.x - cx, q.z - cz), ux = (q.x - cx) / n, uz = (q.z - cz) / n; let y0 = groundY(cx + ux * 17, cz + uz * 17) - 1;
     for (let s = 17; s < n - 3; s += .5) { const y = Math.round(lerp(y0, q.y, (s - 17) / (n - 20))); for (let w = -1; w <= 1; w++) { const x = Math.round(cx + ux * s - uz * w), z = Math.round(cz + uz * s + ux * w); put(x, y, z, B.PALE); for (let h = 1; h < 4; h++) put(x, y + h, z, B.AIR); } }
   }
-  for (let z = 270; z < D - 12; z++) for (let x = 134; x < W - 6; x++) {
+  for (let z = 270; z < 404; z++) for (let x = 134; x < W - 6; x++) {
     const y = groundY(x, z), a = hash(x, 99, z), d = Math.hypot(x - cx, z - cz); if (y < 6 || data[at(x, y - 1, z)] !== B.MOSS || d < 12 || Math.abs(x - cx) < 3 && z > cz) continue;
     if (x % 6 === 2 && z % 6 === 3 && a < .5) willow(x, y, z); else if (a > .92) put(x, y, z, B.LILY);
   }
@@ -303,6 +319,71 @@ function willow(x, y, z) { // glowing canopy with trailing strands
   disc(x, y + t, z, 3.2, B.WILLOW); disc(x, y + t + 1, z, 1.9, B.WILLOW);
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const d = Math.hypot(i, j); if (d < 2.6 || d > 3.2) continue; const n = hash(x + i, 11, z + j) * 5 | 0; for (let k = 1; k <= n; k++) if (!get(x + i, y + t - k, z + j)) put(x + i, y + t - k, z + j, B.WILLOW); }
 }
+/* ---------- the Whispering Woods: an old forest around a hollow tree ---------- */
+const NESTS = [[17, 17], [-17, 17], [-17, -17], [17, -17]].map(([a, b]) => ({ x: WOOD.x + a, z: WOOD.z + b })), DECK = WOOD.base + 11;
+function woods() {
+  const { x: cx, z: cz, base: g } = WOOD, river = z => cx - 40 + Math.sin(z * .07) * 6;
+  for (let z = 416; z < D; z++) for (let x = 0; x < W; x++) {
+    const dx = x - cx, dz = z - cz, raw = Math.hypot(dx, dz), d = raw + (fbm(x * .035, z * .035, 112) - .5) * 26; realmMap[x + z * W] = 6;
+    let h = g + (fbm(x * .03, z * .03, 110) - .42) * 17 + (noise2(x * .1, z * .1, 114) - .5) * 2;
+    const flat = Math.min(raw - 25, dz > 0 ? Math.hypot(dx, Math.max(0, dz - 35)) - 5 : 99); // the glade, and the path in from the gate
+    h = lerp(g, h, sstep(0, 11, flat)); h = lerp(h, 7, sstep(49, 63, d)); h = clamp(Math.round(lerp(13, h, sstep(1.5, 10, Math.abs(x - river(z))))), 5, 34);
+    const beach = h <= SEA + 1, path = Math.abs(dx) < 2.2 + noise2(z * .3, x * .3, 116) && dz > 6 && dz < 42, top = beach ? B.SAND : path || noise2(x * .13, z * .13, 115) > .68 ? B.LITTER : B.FERNTURF;
+    data[at(x, 0, z)] = B.DEEP;
+    for (let y = 1; y <= h; y++) data[at(x, y, z)] = y === h ? top : y > h - 4 ? (beach ? B.SAND : B.LOAM) : y < 20 && hash(x >> 1, (y >> 1) + 900, z >> 1) < .013 ? B.STAR : B.SLATE;
+    for (let y = h + 1; y <= SEA; y++) data[at(x, y, z)] = B.WATER;
+  }
+  listeningTree(cx, g, cz);
+  for (let z = 424; z < D - 8; z++) for (let x = 40; x < W - 40; x++) {
+    const y = floorBelow(x, 36, z), id = get(x, y - 1, z), raw = Math.hypot(x - cx, z - cz), a = hash(x, 77, z); if (id !== B.FERNTURF && id !== B.LITTER || y <= SEA + 2 || get(x, y, z)) continue;
+    const road = Math.abs(x - cx) < 6 && z > cz && z < cz + 44, spot = x % 7 === (hash(x / 7 | 0, 3, z / 7 | 0) * 5 | 0) && z % 7 === (hash(x / 7 | 0, 4, z / 7 | 0) * 5 | 0);
+    if (spot && raw > 28 && !road && a < .86) elder(x, y, z);
+    else if (spot && raw > 12 && raw < 28 && Math.abs(x - cx) > 4 && !NESTS.some(q => Math.hypot(x - q.x, z - q.z) < 7) && a < .5) parasol(x, y, z);
+    else if (id === B.FERNTURF && a > .8 && a < .965) put(x, y, z, B.FERN); else if (a > .991 && Math.abs(x - cx) > 2) put(x, y, z, B.GLOWCAP);
+  }
+  for (const z of [cz - 14, cz + 16]) { const x0 = Math.round(river(z)); let l = x0, r = x0; while (get(l, SEA + 2, z) === 0 && l > x0 - 14) l--; while (get(r, SEA + 2, z) === 0 && r < x0 + 14) r++; box(l, SEA + 2, z - 1, r, SEA + 2, z + 1, B.BARK); box(l, SEA + 3, z - 1, r, SEA + 6, z + 1, B.AIR); } // fallen-log bridges
+  ringGate(cx, g, cz + 34, B.BARK, B.LEAF);
+}
+function elder(x, y, z) { // tall forest trees whose canopies touch
+  const big = hash(x, 12, z) < .34, t = 9 + (hash(x, 8, z) * 6 | 0), leaf = hash(x, 13, z) < .2 ? B.AMBER : B.LEAF, R = big ? 4.6 : 3.7;
+  for (let i = -1; i < t; i++) { put(x, y + i, z, B.BARK); if (big) { put(x + 1, y + i, z, B.BARK); put(x, y + i, z + 1, B.BARK); put(x + 1, y + i, z + 1, B.BARK); } }
+  if (big) for (const [a, b] of [[-1, 0], [2, 1], [0, 2], [1, -1]]) box(x + a, y - 1, z + b, x + a, y + (hash(x + a, 14, z + b) * 2 | 0), z + b, B.BARK);
+  const a = hash(x, 9, z) * 6.28, bx = Math.round(Math.cos(a) * 3), bz = Math.round(Math.sin(a) * 3);
+  disc(x, y + t, z, R, leaf); disc(x, y + t + 1, z, R - .6, leaf); disc(x, y + t + 2, z, R - 2.2, leaf); disc(x + bx, y + t - 3, z + bz, 2.2, leaf); put(x + Math.sign(bx), y + t - 3, z + Math.sign(bz), B.BARK);
+  for (let i = 0; i < 5; i++) { const q = hash(x, 15 + i, z) * 6.28, vx = x + Math.round(Math.cos(q) * (R - .6)), vz = z + Math.round(Math.sin(q) * (R - .6)), n = 1 + (hash(vx, 16, vz) * 4 | 0); for (let k = 1; k <= n; k++) if (!get(vx, y + t - k, vz)) put(vx, y + t - k, vz, leaf); }
+}
+function parasol(x, y, z) { // giant caps
+  const t = 3 + (hash(x, 8, z) * 3 | 0); for (let i = 0; i < t; i++) put(x, y + i, z, B.STALK); disc(x, y + t, z, 2.4, B.SHELF); disc(x, y + t + 1, z, 1.3, B.SHELF); put(x + 1, y, z + 1, B.GLOWCAP);
+}
+function listeningTree(cx, g, cz) {
+  const TAU = Math.PI * 2, top = g + 27;
+  for (let y = g - 2; y <= top; y++) for (let a = -13; a <= 13; a++) for (let b = -13; b <= 13; b++) { // buttressed trunk with a room inside
+    const k = y - g, d = Math.hypot(a, b), root = Math.max(0, Math.cos(Math.atan2(b, a) * 6)) * 6 * Math.exp(-Math.max(0, k) / 3), R = 6.4 - k * .05 + root; if (d > R) continue;
+    if (k > 0 && k < 10 && d < 4.3 - Math.max(0, k - 6) * .9) { put(cx + a, y, cz + b, B.AIR); continue; }
+    put(cx + a, y, cz + b, k === 0 && d < 5 ? B.LITTER : B.BARK);
+  }
+  for (const s of [-1, 1]) for (let k = 1; k <= 4; k++) for (let b = 3; b <= 13; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) < (k > 3 ? 1.5 : 2.5)) put(cx + a, g + k, cz + b * s, B.AIR); // two doorways
+  for (const [y, R, c] of [[24, 13, 1], [25, 16.5, 0], [26, 17.5, 0], [27, 16, 1], [28, 14, 0], [29, 11, 0], [30, 7, 1]]) for (let a = -20; a <= 20; a++) for (let b = -20; b <= 20; b++) { const d = Math.hypot(a, b) + (noise2(a * .35 + 60, b * .35 + 60, 118 + y) - .5) * 5; if (d < R && !get(cx + a, g + y, cz + b)) put(cx + a, g + y, cz + b, c && hash(a, y, b) < .35 ? B.AMBER : B.LEAF); }
+  for (let i = 0; i < 40; i++) { const a = hash(i, 119, 1) * TAU, d = 9 + hash(i, 119, 2) * 7, x = Math.round(cx + Math.cos(a) * d), z = Math.round(cz + Math.sin(a) * d), n = 1 + (hash(i, 119, 3) * 6 | 0); for (let k = 0; k < n; k++) if (!get(x, g + 24 - k, z)) put(x, g + 24 - k, z, B.LEAF); if (i % 5 === 0) put(x, g + 23 - n, z, B.LANTERN); }
+  const deck = (y, r0, r1) => { for (let a = -12; a <= 12; a++) for (let b = -12; b <= 12; b++) { const d = Math.hypot(a, b); if (d >= r0 && d < r1) { put(cx + a, y, cz + b, B.PLANK); for (let k = 1; k < 4; k++) if (get(cx + a, y + k, cz + b) !== B.BARK) put(cx + a, y + k, cz + b, B.AIR); } } };
+  deck(DECK, 5.4, 10.4); deck(g + 21, 4.6, 8.6);
+  for (const q of NESTS) { // four lookout trees, joined to the middle by bridges
+    for (let y = g; y <= g + 19; y++) disc2(q.x, y, q.z, y < g + 3 ? 2.9 : 2.2, B.BARK);
+    for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) { const d = Math.hypot(a, b); if (d < 5.3 && d >= 2.3) put(q.x + a, DECK, q.z + b, B.PLANK); }
+    for (const [y, R] of [[18, 5.5], [19, 7], [20, 6.2], [21, 4]]) disc(q.x, g + y, q.z, R, B.LEAF);
+    const n = Math.hypot(q.x - cx, q.z - cz), ux = (q.x - cx) / n, uz = (q.z - cz) / n;
+    for (let s = 9.5; s < n - 4; s += .4) for (let w = -1; w <= 1; w += .5) put(Math.round(cx + ux * s - uz * w), DECK, Math.round(cz + uz * s + ux * w), B.PLANK);
+    put(q.x + Math.round(ux * 4), DECK + 1, q.z + Math.round(uz * 4), B.LANTERN);
+  }
+  for (let s = 0; s < 21; s++) { // shelf caps wind up the trunk
+    const a = Math.PI * .25 + .35 + s * (s < 11 ? .235 : .25), r = s < 11 ? 8.7 : 7.9, x = Math.round(cx + Math.cos(a) * r), z = Math.round(cz + Math.sin(a) * r), y = g + 1 + s;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = 1; k < 4; k++) if (Math.hypot(x + i - cx, z + j - cz) > 6.3) put(x + i, y + k, z + j, B.AIR);
+    for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) put(x + i, y, z + j, B.SHELF);
+  }
+  box(cx - 1, g + 1, cz - 1, cx + 1, g + 1, cz + 1, B.STALK); put(cx, g + 2, cz, B.STALK); put(cx, g + 3, cz, B.BRAZIER); put(cx, g + 8, cz, B.LANTERN);
+  for (const [a, b] of [[3, 2], [-3, 2], [3, -2], [-3, -2]]) put(cx + a, g + 1, cz + b, B.GLOWCAP);
+}
+function disc2(cx, y, cz, r, id) { const n = Math.ceil(r); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= r * r) put(cx + i, y, cz + j, id); }
 function post(x, y, z) { if (get(x, y, z)) return; put(x, y, z, B.TIMBER); put(x, y + 1, z, B.TIMBER); put(x, y + 2, z, B.LANTERN); }
 function house(cx, g, cz, rx, rz) {
   box(cx - rx, g, cz - rz, cx + rx, g, cz + rz, B.PLANK);
@@ -335,7 +416,7 @@ function shrine(q) {
 /* ---------- shaders ---------- */
 const U = { // shared uniforms
   uFog: { value: new THREE.Color(0xf3dcae) }, uNear: { value: 55 }, uFar: { value: 118 }, uSun: { value: new THREE.Color(1, 1, 1) },
-  uTime: { value: 0 }, uNight: { value: 0 }, uFlash: { value: 0 }, uEye: { value: new THREE.Vector3() },
+  uTime: { value: 0 }, uNight: { value: 0 }, uEye: { value: new THREE.Vector3() },
 };
 const GLSL_NOISE = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -344,7 +425,7 @@ const terrainMat = new THREE.ShaderMaterial({
   uniforms: U, extensions: { derivatives: true },
   vertexShader: `attribute vec3 col;attribute vec4 edge;attribute vec4 lit;varying vec3 vC,vW;varying vec4 vE,vL;varying vec2 vU;
   void main(){vC=col;vE=edge;vL=lit;vU=uv;vW=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-  fragmentShader: `uniform vec3 uFog,uSun,uEye;uniform float uNear,uFar,uNight,uFlash;varying vec3 vC,vW;varying vec4 vE,vL;varying vec2 vU;${GLSL_NOISE}
+  fragmentShader: `uniform vec3 uFog,uSun,uEye;uniform float uNear,uFar,uNight;varying vec3 vC,vW;varying vec4 vE,vL;varying vec2 vU;${GLSL_NOISE}
   void main(){
     float dist=distance(vW,uEye);
     vec4 d=vec4(vU.x,1.-vU.x,vU.y,1.-vU.y)+(1.-step(.5,vE))*9.;
@@ -357,7 +438,7 @@ const terrainMat = new THREE.ShaderMaterial({
     float grain=vn(vec2((vW.x+vW.z)*.8,vW.y*7.+(vW.x-vW.z)*3.));
     vec3 c=vC*(.955+.09*grain);
     float warm=max(vL.z,uNight*.55*max(0.,1.-dist/10.));
-    vec3 light=uSun*vL.y*vL.x+vec3(1.,.74,.42)*warm*(.35+.65*uNight)*mix(vL.x,1.,.4)+uFlash*vL.y;
+    vec3 light=uSun*vL.y*vL.x+vec3(1.,.74,.42)*warm*(.35+.65*uNight)*mix(vL.x,1.,.4);
     c=mix(c*light,vC*1.05,vL.w>1.5?.3:vL.w);
     c=mix(c,vec3(.09,.12,.2)*(.5+.5*uSun),line*.82);
     gl_FragColor=vec4(mix(c,uFog,smoothstep(uNear,uFar,dist)),1.);
@@ -366,7 +447,7 @@ const terrainMat = new THREE.ShaderMaterial({
 const waterMat = new THREE.ShaderMaterial({
   uniforms: U, transparent: true, depthWrite: false,
   vertexShader: `varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-  fragmentShader: `uniform vec3 uFog,uSun,uEye;uniform float uNear,uFar,uTime,uFlash;varying vec3 vW;${GLSL_NOISE}
+  fragmentShader: `uniform vec3 uFog,uSun,uEye;uniform float uNear,uFar,uTime;varying vec3 vW;${GLSL_NOISE}
   void main(){
     float dist=distance(vW,uEye);
     float n=vn(vW.xz*.16+uTime*.05)*3.+vn(vW.xz*.5-uTime*.08);
@@ -374,7 +455,7 @@ const waterMat = new THREE.ShaderMaterial({
     float foam=smoothstep(.0,.05,band)*(1.-smoothstep(.09,.15,band));
     vec3 c=mix(vec3(.10,.32,.47),vec3(.24,.53,.62),vn(vW.xz*.07+uTime*.02));
     c=mix(c,vec3(.93,.93,.85),foam*.75*exp(-dist*.015));
-    c=c*(uSun*.95+.05)+uFlash*.4;
+    c=c*(uSun*.95+.05);
     gl_FragColor=vec4(mix(c,uFog,smoothstep(uNear,uFar,dist)),.84);
   }`,
 });
@@ -405,7 +486,7 @@ function buildChunk(c) {
   }
   const lamp = (x, y, z) => { let m = 0; for (const l of near) { const k = 1 - Math.hypot(x - l[0], y - l[1], z - l[2]) / l[3]; if (k > m) m = k; } return m; };
   const push = (P, a, b, C, E, L) => { pos.push(P[0], P[1], P[2]); uv.push(a, b); col.push(C[0], C[1], C[2]); edge.push(E[0], E[1], E[2], E[3]); lit.push(L[0], L[1], L[2], L[3]); };
-  const ALL = [1, 1, 1, 1], NONE = [0, 0, 0, 0];
+  const ALL = [1, 1, 1, 1], NONE = [0, 0, 0, 0], CREAMY = [.97, .91, .78];
   for (let y = 0; y < H; y++) for (let z = z0; z < z0 + CS; z++) for (let x = x0; x < x0 + CS; x++) {
     const id = data[at(x, y, z)]; if (!id) continue;
     const d = DEF[id];
@@ -432,12 +513,15 @@ function buildChunk(c) {
       const base = f === 2 ? d.top : d.side, C = [base[0] * tint, base[1] * tint, base[2] * tint];
       const s = skyAt(nx, ny, nz), l = lamp(nx, ny, nz), b = pos.length / 3;
       if (d.box) {
-        const q = d.box;
-        for (const [a, e] of CORNER) {
-          const P = [0, 1, 2].map(i => { const t = F.o[i] + u[i] * a + v[i] * e; return [x, y, z][i] + (t ? q[i + 3] : q[i]); });
-          push(P, a, e, C, ALL, [F.s, s, l, id === B.LIT ? (f === 2 ? 1 : 0) : d.glow]);
+        for (const q of d.stem ? [d.box, d.stem] : [d.box]) {
+          const n0 = pos.length / 3;
+          for (const [a, e] of CORNER) {
+            const P = [0, 1, 2].map(i => { const t = F.o[i] + u[i] * a + v[i] * e; return [x, y, z][i] + (t ? q[i + 3] : q[i]); });
+            push(P, a, e, q === d.stem ? CREAMY : C, ALL, [F.s, s, l, id === B.LIT ? (f === 2 ? 1 : 0) : d.glow]);
+          }
+          idx.push(n0, n0 + 1, n0 + 2, n0, n0 + 2, n0 + 3);
         }
-        idx.push(b, b + 1, b + 2, b, b + 2, b + 3); continue;
+        continue;
       }
       const flat = (sx, sy, sz) => op(x + sx, y + sy, z + sz) && !op(nx + sx, ny + sy, nz + sz) ? 0 : 1;
       const E = d.tiled ? ALL : [flat(-u[0], -u[1], -u[2]), flat(u[0], u[1], u[2]), flat(-v[0], -v[1], -v[2]), flat(v[0], v[1], v[2])];
@@ -497,8 +581,8 @@ const lanternNear = (x, y, z, r) => wards.some(i => {
   const id = data[i], R = id === B.LIT || id === B.CORELIT ? r + 5 : r, dx = i % W + .5 - x, dz = (i / W | 0) % D + .5 - z, dy = (i / (W * D) | 0) + .5 - y;
   return dx * dx + dz * dz + dy * dy * .5 < R * R;
 });
-function convertEdits(old) { // saves from the first version used a 256 x 256 map
-  const o = {}; for (const k in old) o[at(k % 256, k / 65536 | 0, (k / 256 | 0) % 256)] = old[k]; return o;
+function convertEdits(old, depth) { // older saves used a shallower map: 256 rows, then 416
+  const o = {}; for (const k in old) o[at(k % W, k / (W * depth) | 0, (k / W | 0) % depth)] = old[k]; return o;
 }
 
 /* ---------- physics and rays ---------- */
@@ -526,9 +610,9 @@ function moveBody(e, dt) { // e: {p, v, hw, h}
   keepIn(e.p);
 }
 function keepIn(p) { // the Spectral Land is walled off from the living world
-  if (zoneAt(p.x, p.z) === 2 && p.x > 129 && p.z > 257) { p.x = clamp(p.x, 130, W - 2); p.z = clamp(p.z, 258, D - 2); return; }
-  p.x = clamp(p.x, 2, W - 2); p.z = clamp(p.z, 2, D - 2);
-  if (p.z > 254 && p.x > 126) { if (p.z - 254 < p.x - 126) p.z = 254; else p.x = 126; }
+  if (zoneAt(p.x, p.z) === 2) { p.x = clamp(p.x, 130, W - 2); p.z = clamp(p.z, 258, 414); return; }
+  p.x = clamp(p.x, 2, W - 2); p.z = clamp(p.z, 2, D - 2); if (p.z <= 254 || p.z >= 418 || p.x <= 126) return;
+  const n = p.z - 254, s = 418 - p.z, w = p.x - 126, m = Math.min(n, s, w); if (m === n) p.z = 254; else if (m === s) p.z = 418; else p.x = 126;
 }
 function floorBelow(x, y, z) { for (let Y = Math.min(H - 1, Math.floor(y)); Y > 0; Y--) if (DEF[get(Math.floor(x), Y, Math.floor(z))].solid) return Y + 1; return 0; }
 function raycast(o, d, max) {
