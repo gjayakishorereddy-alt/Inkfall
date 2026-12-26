@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Inkfall</title>
-<meta name="claude:search" content="Inkfall is a first-person voxel sandbox adventure about ninjas, drawn like a woodblock print. Mine, build and craft across six realms including the high-tech harbour Arclight and the Whispering Woods, ride Carillon the bell dragon by day, fight masked ink spirits by night, and relight shrines to learn ninja skills. Fall in battle and friendly ghosts in the Spectral Land guide you home. A block-building survival game that runs in the browser.">
+<meta name="claude:search" content="Inkfall is a first-person voxel sandbox adventure about ninjas, drawn like a woodblock print. Mine, build and craft across six realms including the high-tech harbour Arclight and the Whispering Woods, ride Carillon the bell dragon by day, face masked ink spirits and the five Lampeaters by night, and relight shrines to learn ninja skills. Fall in battle and friendly ghosts in the Spectral Land guide you home. A block-building survival game that runs in the browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Potta+One&family=Zen+Maru+Gothic:wght@500;700&display=swap">
@@ -11,13 +11,14 @@
 </head>
 <body>
 <canvas id="view" aria-label="Game view"></canvas>
-<div id="wet"></div><div id="veil"></div><div id="hurt"></div>
+<div id="wet"></div><div id="veil"></div><div id="dread"></div><div id="hurt"></div>
 
 <div id="hud" hidden>
   <div id="compass" aria-hidden="true"></div>
   <section id="quest"><h2 id="realm"></h2><p id="goal"></p><ul id="needs"></ul></section>
   <section id="sky"><svg viewBox="0 0 120 62" width="108" height="56" aria-hidden="true"><path d="M8 56a52 52 0 0 1 104 0" fill="none" stroke="#f7ecd0" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/><path d="M2 57h116" stroke="#f7ecd0" stroke-width="3"/><circle id="orb" r="9" stroke="#1a2036" stroke-width="2.5"/></svg><p id="phase"></p></section>
   <div id="cross"><svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true"><circle cx="22" cy="22" r="2.6" fill="#f7ecd0" stroke="#1a2036" stroke-width="1.4"/><circle id="dig" cx="22" cy="22" r="15" fill="none" stroke="#d8432b" stroke-width="4" stroke-dasharray="0 95" transform="rotate(-90 22 22)"/></svg></div>
+  <div id="lord" hidden><b></b><small></small><div><i></i></div></div>
   <p id="prompt" hidden></p>
   <div id="toasts" aria-live="polite"></div>
   <div id="talk" hidden><h2></h2><p></p><small></small></div>
@@ -33,7 +34,7 @@
 </div>
 
 <div id="title">
-  <div class="name"><h1>Inkfall</h1><p>By day, wardens and villagers fill six bright realms and a bell dragon waits on the plaza. By night, ink puts on a mask and walks. If it catches you, the kind dead will see you home.</p>
+  <div class="name"><h1>Inkfall</h1><p>By day, wardens and villagers fill six bright realms and a bell dragon waits on the plaza. By night, ink walks in masks and five old Lampeaters roam, one to a realm. If they catch you, the kind dead will see you home.</p>
     <p class="go"><button id="play" disabled>Drawing the world</button><button id="fresh" class="alt" hidden>New world</button></p></div>
   <dl id="keys"></dl>
 </div>

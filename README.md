@@ -1,6 +1,6 @@
 # Inkfall
 
-A voxel ninja adventure for the browser, drawn like a woodblock print. Mine, build and craft across six realms, meet wardens, villagers and Carillon the bell dragon by day, and face ink spirits by night. If they catch you, the kind dead of the Spectral Land will see you home.
+A voxel ninja adventure for the browser, drawn like a woodblock print. Mine, build and craft across six realms, meet wardens, villagers and Carillon the bell dragon by day, and face ink spirits and the five Lampeaters by night. If they catch you, the kind dead of the Spectral Land will see you home.
 
 ## Play it locally
 
@@ -27,6 +27,20 @@ An internet connection is needed, because three.js and the fonts load from the w
 Each shrine asks for local materials and four ink drops, which night spirits leave behind.
 
 Carillon, the bell dragon, rests in Hearthbell by day and flies off at dusk. Walk up and press R to ride her. Light the four old shrines and she comes when you call, by day.
+
+## The Lampeaters
+
+Five old spirits, one of each, out only at night. A beaten one flees until the next night and leaves 6 ink and 3 starstone.
+
+| Name | Realm | Watch for |
+|---|---|---|
+| Dame Bramble, the Thorn Queen | Petalreach | Roots that burst up inside red rings |
+| Old Shiver, the Cold Hunger | Rimestep | A long lunge, and ice that slows you |
+| Brother Kiln, the War Furnace | Kilnfold | Falling fire pots and a heavy stomp |
+| Grandfather Gulp, the Drowning Mouth | Reedmere | Great leaps, and a tongue that drags you in |
+| The Quiet Guest, the Last Face You See | Whispering Woods | It vanishes and unfolds behind you |
+
+Arclight has none. All five get faster when badly hurt.
 
 ## Controls
 

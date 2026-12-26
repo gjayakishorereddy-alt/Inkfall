@@ -89,7 +89,7 @@ const SFX = {
   place: () => tone(170, .1, .4, 'sine', 90), star: () => { noise(.2, .16, 4200, 6, 2400); tone(1500, .1, .05); }, jump: () => noise(.12, .08, 900), dash: () => noise(.28, .3, 700, 1, 2600), ouch: () => tone(240, .25, .35, 'sawtooth', 90),
   drum: () => { tone(110, .35, .6, 'sine', 45); noise(.05, .25, 300); }, call: () => { tone(147, 1.5, .22, 'triangle', 220); tone(294, 1.4, .08, 'sine', 440, .08); noise(1.2, .08, 420, 2, 800); [1, 2.4, 3.1].forEach((k, i) => tone(523 * k, 1.8, .07 / (i + 1), 'sine', 0, .5 + i * .05)); },
   hook: () => { tone(420, .25, .16, 'square', 1400); noise(.2, .15, 3000, 3); }, spring: () => tone(140, .35, .4, 'triangle', 620), light: () => [0, 4, 7, 11].forEach((n, i) => tone(523 * 2 ** (n / 12), 1.4, .13, 'sine', 0, i * .09)), gate: () => { noise(1.1, .18, 500, 2, 2200); [0, 7, 12].forEach((n, i) => tone(262 * 2 ** (n / 12), 1.6, .12, 'sine', 0, i * .14)); },
-  bell: () => [1, 2.01, 2.98, 4.2].forEach((k, i) => tone(196 * k, 3.2 - i * .6, .3 / (i + 1), 'sine')), win: () => [0, 3, 5, 7, 10, 12].forEach((n, i) => tone(330 * 2 ** (n / 12), 1.2, .2, 'triangle', 0, i * .11)), eat: () => { noise(.08, .3, 900); tone(520, .2, .15, 'triangle', 700, .1); }, craft: () => { tone(620, .12, .2); tone(930, .2, .2, 'triangle', 0, .09); },
+  bell: () => [1, 2.01, 2.98, 4.2].forEach((k, i) => tone(196 * k, 3.2 - i * .6, .3 / (i + 1), 'sine')), heart: () => { tone(52, .22, .3, 'sine', 38); tone(48, .2, .2, 'sine', 34, .2); }, lord: () => { tone(73, 2.2, .4, 'sawtooth', 55); tone(110, 1.8, .16, 'triangle', 104, .1); noise(1.6, .16, 220, 2, 90); [0, .32, .64].forEach(t => tone(98, .3, .4, 'sine', 48, t)); }, win: () => [0, 3, 5, 7, 10, 12].forEach((n, i) => tone(330 * 2 ** (n / 12), 1.2, .2, 'triangle', 0, i * .11)), eat: () => { noise(.08, .3, 900); tone(520, .2, .15, 'triangle', 700, .1); }, craft: () => { tone(620, .12, .2); tone(930, .2, .2, 'triangle', 0, .09); },
 };
 const sound = k => SFX[k] && SFX[k]();
 function music(dt) { // sparse plucks: brighter scale by day, low and slow at night
@@ -120,18 +120,18 @@ const RECIPES = [
 const BLADES = [{ dmg: 3, dig: 1 }, { dmg: 4.5, dig: 1.9 }, { dmg: 7, dig: 3.4 }];
 
 /* ---------- player state ---------- */
-const player = { p: V3(MID + .5, 21, MID + 12.5), v: V3(), hw: .3, h: 1.72, hp: 10, yaw: 0, pitch: -.05, jumps: 0, dash: 0, dashCool: 0, star: 0, swing: 0, safe: 0, run: 0, ride: null };
-let inv = {}, slots = Array(8).fill(null), slot = 0, blade = 0, lit = SHRINES.map(() => false), freed = 0, spirit = null, seed = 0, mode = 'title', third = false, mount = false;
+const player = { p: V3(MID + .5, 21, MID + 12.5), v: V3(), hw: .3, h: 1.72, hp: 10, yaw: 0, pitch: -.05, jumps: 0, dash: 0, dashCool: 0, star: 0, swing: 0, safe: 0, chill: 0, run: 0, ride: null };
+let inv = {}, slots = Array(8).fill(null), slot = 0, blade = 0, lit = SHRINES.map(() => false), freed = 0, felled = LORDS.map(() => 0), spirit = null, seed = 0, mode = 'title', third = false, mount = false;
 const count = k => inv[k] || 0;
 function give(k, n = 1) { inv[k] = count(k) + n; if (typeof k === 'number' && !slots.includes(k)) { const i = slots.indexOf(null); if (i >= 0) slots[i] = k; } drawBar(); }
 function take(k, n) { inv[k] = count(k) - n; if (inv[k] <= 0) { delete inv[k]; slots = slots.map(s => s === k ? null : s); } drawBar(); }
 const skill = i => lit[i], fourLit = () => lit.slice(0, 4).every(Boolean);
-const state = () => ({ v: 3, freed, spirit, seed, edits, inv, slots, blade, lit, time, hp: player.hp, at: [player.p.x, player.p.y, player.p.z, player.yaw] });
+const state = () => ({ v: 3, freed, felled, gone: lords.map(e => e.up && !e.on), spirit, seed, edits, inv, slots, blade, lit, time, hp: player.hp, at: [player.p.x, player.p.y, player.p.z, player.yaw] });
 function save() { if (mode === 'title') return; try { localStorage.setItem(SAVE, JSON.stringify(state())); } catch (e) { /* storage unavailable */ } }
 
 function loadWorld(s) {
   seed = s && s.seed || 1 + (Math.random() * 1e6 | 0); edits = s && s.edits ? s.v === 3 ? s.edits : convertEdits(s.edits, s.v === 2 ? 416 : 256) : {}; generate(seed); chunks.forEach(c => c.dirty = true);
-  inv = s && s.inv || { [B.LANTERN]: 4, [B.PLANK]: 16, cake: 2 }; slots = s && s.slots || [B.LANTERN, B.PLANK, null, null, null, null, null, null]; blade = s && s.blade || 0; lit = SHRINES.map((q, i) => !!(s && s.lit && s.lit[i])); freed = s && s.freed || 0; spirit = s && s.spirit || null; player.hook = null;
+  inv = s && s.inv || { [B.LANTERN]: 4, [B.PLANK]: 16, cake: 2 }; slots = s && s.slots || [B.LANTERN, B.PLANK, null, null, null, null, null, null]; blade = s && s.blade || 0; lit = SHRINES.map((q, i) => !!(s && s.lit && s.lit[i])); freed = s && s.freed || 0; felled = LORDS.map((k, i) => s && s.felled && s.felled[i] || 0); resetLords(s && s.gone); spirit = s && s.spirit || null; player.hook = null;
   time = s ? s.time : .035; player.hp = s && s.hp > 0 ? s.hp : 10; if (s && s.at) { player.p.set(...s.at.slice(0, 3)); player.yaw = s.at[3]; } else { player.p.set(MID + .5, 20, MID + 12.5); player.yaw = .92; player.pitch = .13; }
   player.v.set(0, 0, 0); player.ride = null; while (hollows.length) removeHollow(0); settleDragon(isNight()); populate(); populateGhosts(freed); drawBar();
 }
@@ -143,13 +143,16 @@ function drawBar() {
   $('held').textContent = slots[slot] ? nameOf(slots[slot]) : ''; $('pouch').innerHTML = ['ink', 'cake'].map(k => `<span>${icon(k).replace('<svg', '<svg width="20" height="20"')}${count(k)}</span>`).join('');
 }
 $('bar').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { slot = +b.dataset.i; drawBar(); } });
-const marks = [...SHRINES.map(q => ({ x: q.x, z: q.z, name: q.name, c: q.color })), { x: MID, z: MID, name: 'Bell tower', c: '#d8432b' }, { x: SPEC.x, z: SPEC.z, name: 'Moon gate', c: '#fff3d6', dead: true }].map(m => { const s = document.createElement('span'); s.textContent = m.name; s.style.setProperty('--c', m.c); $('compass').append(s); return { ...m, s }; });
+const marks = [...SHRINES.map(q => ({ x: q.x, z: q.z, name: q.name, c: q.color })), { x: MID, z: MID, name: 'Bell tower', c: '#d8432b' }, { x: SPEC.x, z: SPEC.z, name: 'Moon gate', c: '#fff3d6', dead: true }, ...LORDS.map((k, i) => ({ x: 0, z: 0, name: k.name, c: '#d8432b', lord: i }))].map(m => { const s = document.createElement('span'); s.textContent = m.name; s.style.setProperty('--c', m.c); $('compass').append(s); return { ...m, s }; });
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 let hudT = 0, realmNow = -1;
 function drawHud(dt) {
   const shown = []; // nearest first, so distant names give way instead of overlapping
+  const foe = lords.filter(e => e.on && zone !== 2 && realmAt(player.p.x, player.p.z) === e.k.at).sort((a, b) => a.d - b.d)[0], bar = foe && (foe.angry || foe.d < 30) && !player.ride ? foe : null;
+  $('lord').hidden = !bar; $('dread').style.opacity = bar ? clamp(1.25 - bar.d / 26, .25, 1) : 0; if (bar) { $('lord').firstChild.textContent = bar.name; $('lord').children[1].textContent = bar.title; $('lord').lastChild.firstChild.style.width = Math.max(0, bar.hp / bar.k.hp * 100) + '%'; }
+  for (const m of marks) if (m.lord !== undefined) { const e = lords[m.lord]; m.x = e.p.x; m.z = e.p.z; m.off = foe !== e || Math.hypot(player.p.x - MID, player.p.z - MID) < 34; }
   for (const m of marks) { m.far = Math.hypot(player.p.x - m.x, player.p.z - m.z); m.d = wrapA(Math.atan2(player.p.x - m.x, player.p.z - m.z) - player.yaw); }
-  for (const m of marks.slice().sort((a, b) => a.far - b.far)) { const on = Math.abs(m.d) < 1.1 && !!m.dead === (zone === 2); m.s.style.display = on ? '' : 'none'; if (!on) continue; const x = 50 - m.d / 1.1 * 50; m.s.style.left = x + '%'; const near = shown.length ? Math.min(...shown.map(o => Math.abs(o - x))) : 99; m.s.classList.toggle('dot', near < 24); if (near < 11) { m.s.style.display = 'none'; continue; } shown.push(x); }
+  for (const m of marks.slice().sort((a, b) => a.far - b.far)) { const on = Math.abs(m.d) < 1.1 && !!m.dead === (zone === 2) && !m.off; m.s.style.display = on ? '' : 'none'; if (!on) continue; const x = 50 - m.d / 1.1 * 50; m.s.style.left = x + '%'; const near = shown.length ? Math.min(...shown.map(o => Math.abs(o - x))) : 99; m.s.classList.toggle('dot', near < 24); if (near < 11) { m.s.style.display = 'none'; continue; } shown.push(x); }
   if ((hudT -= dt) > 0) return; hudT = .2;
   const inTown = Math.hypot(player.p.x - MID, player.p.z - MID) < 32, r = zone === 2 ? 5 : realmAt(player.p.x, player.p.z), where = inTown ? -2 : r;
   if (where !== realmNow) { realmNow = where; $('realm').textContent = inTown ? 'Hearthbell' : REALMS[r].name; }
@@ -237,7 +240,15 @@ function moveDir(o) { let f = (held.has('KeyW') || held.has('ArrowUp') ? 1 : 0) 
 function dash() { if (player.ride || player.dashCool > 0) return; const d = moveDir(tmp); if (!d.lengthSq()) d.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)); player.dashDir = d.clone().normalize(); player.dash = .19; player.dashCool = .85; player.safe = Math.max(player.safe, .3); sound('dash'); }
 function throwStar() { if (player.star > 0) return; player.star = .42; const m = new THREE.Mesh(starModel, toon); m.position.copy(eye).addScaledVector(dir, .6); m.position.y -= .12; scene.add(m); stars.push({ m, v: dir.clone().multiplyScalar(30), life: 2.2 }); sound('star'); player.swing = Math.max(player.swing, .18); }
 function eat() { if (!count('cake')) return toast('No rice cakes. Craft them from wild grain.'); if (player.hp >= 10) return toast('You are not hungry.'); take('cake', 1); player.hp = Math.min(10, player.hp + 4); sound('eat'); }
-function aimHollow(reach) { let best = null, bt = reach; for (const e of hollows) { tmp.set(e.p.x, e.p.y + e.h * .55, e.p.z).sub(eye); const t = tmp.dot(dir), side = Math.sqrt(Math.max(0, tmp.lengthSq() - t * t)); if (t > 0 && t < bt && side < e.hw + .6) { bt = t; best = e; } } return best; }
+const foes = () => hollows.concat(lords.filter(e => e.on && e.g.visible));
+function aimHollow(reach) { // nearest foe under the crosshair
+  let best = null, bt = 99; const flat = Math.max(.2, Math.hypot(dir.x, dir.z));
+  for (const e of foes()) {
+    const far = Math.hypot(e.p.x - eye.x, e.p.z - eye.z), r = e.r || e.hw, y = e.lord ? clamp(eye.y + dir.y / flat * far, e.p.y + .3, e.p.y + e.top) : e.p.y + e.h * .55;
+    tmp.set(e.p.x, y, e.p.z).sub(eye); const t = tmp.dot(dir), side = Math.sqrt(Math.max(0, tmp.lengthSq() - t * t)); if (t > 0 && t < reach + (e.lord ? r : 0) && t < bt && side < r + .6) { bt = t; best = e; }
+  }
+  return best;
+}
 function strike() {
   if (player.swing > .02) return; player.swing = .3; hit = 0; const e = aimHollow(3.9), b = BLADES[blade];
   if (e) { hurtHollow(e, b.dmg, dir.x, dir.z); sound('hit'); hit = .35; return; }
@@ -270,7 +281,8 @@ function linesFor(f) {
   if (f.dragon) return ['Good morning, small ninja. I am Carillon. The bell on my tail is older than the one in the tower.', fourLit() ? 'The four old shrines ring again. Press R anywhere by day and I will hear you.' : 'I keep the sky over Hearthbell by day. When the sun sets I fly up to the high peaks to sleep.', `Climb on, if you like. ${touchy ? 'Tap Ride' : 'Press R'} beside me, push forward to fly where you look, and ${touchy ? 'tap Ride' : 'press R'} again to step off.`];
   if (f.ghost) return !spirit || spirit.got.length >= 3 ? f.lines.concat(spirit ? ['You have all the light you need. The moon gate is open. Off you go.'] : []) : spirit.got.includes(f.name) ? ['You have my light already. Try one of the others. We are all friendly.'] : f.lines.concat(['Here, take my light. Three of us together can show you the way home.']);
   if (f.realm === undefined || !f.warden) return f.lines; const q = SHRINES[f.realm];
-  return lit[f.realm] ? [`${q.name} breathes again. Thank you.`, `Remember: ${q.how}`] : [q.core ? `I am ${f.name}. Our dynamo stopped the night the shrines went cold.` : `I am ${f.name}. That brazier behind me has been cold for a hundred nights.`, `Offer it ${q.count} ${nameOf(q.need).toLowerCase()} and 4 ink drops. The Host drops ink when it falls.`, `Do that and I will teach you ${q.skill.toLowerCase()}. ${q.how}`];
+  const foe = LORDS.find(k => REALMS[k.at] === q), tip = foe ? [`At night ${foe.name} walks these parts. ${foe.hint}`] : ['The Lampeaters stay out of Arclight. Too many lamps for their taste.'];
+  return lit[f.realm] ? [`${q.name} breathes again. Thank you.`, `Remember: ${q.how}`, ...tip] : [q.core ? `I am ${f.name}. Our dynamo stopped the night the shrines went cold.` : `I am ${f.name}. That brazier behind me has been cold for a hundred nights.`, `Offer it ${q.count} ${nameOf(q.need).toLowerCase()} and 4 ink drops. The Host drops ink when it falls.`, `Do that and I will teach you ${q.skill.toLowerCase()}. ${q.how}`, ...tip];
 }
 function talk(f) { talking = { f, i: -1, lines: linesFor(f) }; f.talking = true; nextLine(); }
 function nextLine() {
@@ -296,6 +308,11 @@ function ride() { // climb on, call or step off
 }
 const hooks = {
   hit(d, x, z, who) { if (player.safe > 0 || player.hp <= 0 || mode !== 'play' || player.ride) return; player.hp -= d; player.safe = .7; player.v.x += x * 6; player.v.z += z * 6; player.v.y = Math.max(player.v.y, 3); sound('ouch'); $('hurt').style.opacity = .75; setTimeout(() => $('hurt').style.opacity = 0, 120); player.idle = 0; if (player.hp <= 0) fall(who); },
+  meet(e) { toast(`${e.name}, ${e.title}, has seen you. ${e.k.hint}`, false, 6500); sound('lord'); },
+  felled(e) {
+    const first = !felled[e.i]; felled[e.i]++; give('ink', 6); give(B.STAR, 3); sound('win'); const n = felled.filter(Boolean).length;
+    toast(`${e.name} flees until tomorrow night. 6 ink, 3 starstone.`, true); if (first) toast(n < 5 ? `${n} of 5 Lampeaters beaten.` : 'You have beaten all five Lampeaters. Hearthbell will sing about this.', n === 5, 6000); if (first && n === 5) give(B.MOON, 12); player.hp = Math.min(10, player.hp + 5); save();
+  },
   kill(e) { freed++; give('ink', e.k.ink); toast(`${e.k.name} is set free. ${e.k.ink} ink.`); sound('pop'); },
   mount(k) { player.ride = k; k.state = 'ridden'; toast(touchy ? 'Push the stick up to fly where you look. Tap Ride to step off.' : 'Hold W to fly where you look. Space climbs, R steps off.', false, 5000); }, sound, hushed: () => skill(5), lost: () => toast('Carillon cannot reach you here. Find some open sky.'),
 };
@@ -305,7 +322,7 @@ function travel(x, z, yaw, msg, then) { // fade out, move, build what is nearby,
   if (traveling) return; traveling = true; $('veil').style.opacity = 1; if (talking) { talking.f.talking = false; talking = null; $('talk').hidden = true; }
   setTimeout(() => {
     const y = standY(x, z); if (player.ride) dragon.state = 'arrive'; player.p.set(x + .5, y, z + .5); player.v.set(0, 0, 0); player.yaw = yaw; player.pitch = 0; player.hook = null; player.ride = null; player.jumps = 0; player.safe = 3; zone = zoneAt(x, z);
-    while (hollows.length) removeHollow(0);
+    while (hollows.length) removeHollow(0); clearLords();
     if (then) then(); buildSome(player.p.x, player.p.z, 700); hudT = 0; $('veil').style.opacity = 0; $('hurt').style.opacity = 0; traveling = false; if (msg) { $('toasts').innerHTML = ''; toast(msg, true); } save();
   }, 420);
 }
@@ -348,7 +365,7 @@ const pickBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeom
 /* ---------- player step ---------- */
 const mv = V3(); let bob = 0, spawnT = 2, wasNight = false, saveT = 10;
 function stepPlayer(dt) {
-  const P = player, b = BLADES[blade]; for (const k of ['swing', 'star', 'dashCool', 'safe', 'dash']) P[k] = Math.max(0, P[k] - dt); hit = Math.max(0, hit - dt);
+  const P = player, b = BLADES[blade]; for (const k of ['swing', 'star', 'dashCool', 'safe', 'dash', 'chill']) P[k] = Math.max(0, P[k] - dt); hit = Math.max(0, hit - dt);
   if (!locked && !touchy && lockFails) { if (mouse.x < .05) P.yaw += dt * 1.8; if (mouse.x > .95) P.yaw -= dt * 1.8; } // pointer lock refused: keep turning at the edges
   moveDir(mv); const alive = P.hp > 0;
   if (P.ride) {
@@ -359,7 +376,8 @@ function stepPlayer(dt) {
     k.v.lerp(tmp, Math.min(1, dt * 2.5)); P.p.copy(k.seat); P.v.set(0, 0, 0);
   } else if (alive) {
     P.wet = get(P.p.x | 0, (P.p.y + .45) | 0, P.p.z | 0) === B.WATER; P.run = mv.f > 0 ? Math.min(1, P.run + dt * .9) : 0;
-    const sp = P.wet ? 3.2 : 4.9 + P.run * 1.9, grip = P.ground || P.onWater ? 13 : 5;
+    const sp = (P.wet ? 3.2 : 4.9 + P.run * 1.9) * (P.chill > 0 ? .5 : 1), grip = P.ground || P.onWater ? 13 : 5;
+    if (P.chill > 0 && Math.random() < .3) puff(P.p.x, P.p.y + .8, P.p.z, 0xc8f0ff, 1, { g: 1, speed: .5 });
     if (P.dash > 0) { P.v.x = P.dashDir.x * 21; P.v.z = P.dashDir.z * 21; P.v.y = Math.max(P.v.y, 0); puff(P.p.x, P.p.y + .6, P.p.z, 0x24465f, 2, { g: 0, size: .22, life: .35 }); if (skill(2) && (!fires.length || fires[fires.length - 1].p.distanceTo(P.p) > .9)) fires.push({ p: P.p.clone(), t: 3.2 }); }
     else { const f = Math.min(1, dt * grip); P.v.x += (mv.x * sp - P.v.x) * f; P.v.z += (mv.z * sp - P.v.z) * f; }
     if (P.hook) {
@@ -397,17 +415,17 @@ function stepShots(dt) {
   for (let i = stars.length - 1; i >= 0; i--) {
     const s = stars[i], p = s.m.position; s.life -= dt; s.v.y -= 4 * dt; let dead = s.life < 0; const n = 3;
     for (let j = 0; j < n && !dead; j++) {
-      p.addScaledVector(s.v, dt / n); const e = hollows.find(e => Math.hypot(p.x - e.p.x, p.z - e.p.z) < e.hw + .3 && p.y > e.p.y - .1 && p.y < e.p.y + e.h + .3);
-      if (e) { if (skill(1)) e.frozen = 2.6; hurtHollow(e, 2, s.v.x / 60, s.v.z / 60); sound('hit'); dead = true; } else if (DEF[get(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))].solid) { puff(p.x, p.y, p.z, 0xdfe6e8, 5); dead = true; }
+      p.addScaledVector(s.v, dt / n); const e = foes().find(e => Math.hypot(p.x - e.p.x, p.z - e.p.z) < (e.r || e.hw) + .3 && p.y > e.p.y - .1 && p.y < e.p.y + (e.top || e.h) + .3);
+      if (e) { if (skill(1) && !(e.thaw > 0)) { e.frozen = e.lord ? 1 : 2.6; if (e.lord) e.thaw = 6; } hurtHollow(e, 2, s.v.x / 60, s.v.z / 60); sound('hit'); dead = true; } else if (DEF[get(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))].solid) { puff(p.x, p.y, p.z, 0xdfe6e8, 5); dead = true; }
     }
     s.m.rotation.y += dt * 26; if (dead) { scene.remove(s.m); stars.splice(i, 1); }
   }
-  for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; if (Math.random() < .5) puff(f.p.x, f.p.y + .2, f.p.z, pick([0xff8a3a, 0xffc35c, 0xd8432b]), 2, { g: -4, size: .2, speed: .7 }); for (const e of hollows) if (Math.hypot(e.p.x - f.p.x, e.p.z - f.p.z) < 1.3 && Math.abs(e.p.y - f.p.y) < 2) e.burn = 1.6; if (f.t < 0) fires.splice(i, 1); }
+  for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; if (Math.random() < .5) puff(f.p.x, f.p.y + .2, f.p.z, pick([0xff8a3a, 0xffc35c, 0xd8432b]), 2, { g: -4, size: .2, speed: .7 }); for (const e of foes()) if (Math.hypot(e.p.x - f.p.x, e.p.z - f.p.z) < 1.3 + (e.lord ? e.r : 0) && Math.abs(e.p.y - f.p.y) < 2) e.burn = 1.6; if (f.t < 0) fires.splice(i, 1); }
 }
 function stepNight(dt) {
   if (zone === 2) return;
-  const n = isNight(); if (n !== wasNight) { wasNight = n; if (mode === 'play') { toast(n ? 'Night. The Hollow Host rises. Lantern light keeps it back.' : 'Morning. The Host dissolves, and Carillon flies home to Hearthbell.', true); sound(n ? 'drum' : 'bell'); } }
-  if (!n || (spawnT -= dt) > 0 || hollows.length >= Math.min(8, 4 + lit.filter(Boolean).length) || mode !== 'play') return; spawnT = rnd(3, 5.5);
+  const n = isNight(); if (n !== wasNight) { wasNight = n; if (mode === 'play') { toast(n ? 'Night. The Hollow Host rises, and the five Lampeaters walk the realms.' : 'Morning. The Host dissolves, and Carillon flies home to Hearthbell.', true); sound(n ? 'drum' : 'bell'); } }
+  if (!n || (spawnT -= dt) > 0 || hollows.length >= (lords.some(e => e.angry) ? 2 : Math.min(8, 4 + lit.filter(Boolean).length)) || mode !== 'play') return; spawnT = rnd(3, 5.5);
   for (let i = 0; i < 10; i++) { const a = rnd(6.28), d = rnd(15, 27), x = player.p.x + Math.cos(a) * d, z = player.p.z + Math.sin(a) * d; if (x < 5 || z < 5 || x > W - 5 || z > D - 5 || zoneAt(x, z) === 2) continue; const y = zone === 3 ? floorBelow(x, player.p.y + 7, z) : hmap[(x | 0) + (z | 0) * W] + 1; if (get(x | 0, y, z | 0) || get(x | 0, y + 1, z | 0) || Math.abs(y - player.p.y) > 14 || lanternNear(x, y, z, 7.5)) continue; const r = Math.random(); return spawnHollow(r < .5 ? 'murk' : r < .8 ? 'lank' : 'drummer', x, y, z); }
 }
 
@@ -421,15 +439,15 @@ function update(dt) {
   zone = mode === 'title' ? 0 : zoneAt(player.p.x, player.p.z);
   if (mode === 'title') { orbit += dt * (gentle ? 0 : .03); me.visible = hand.visible = pickBox.visible = false; camera.position.set(MID + Math.cos(orbit) * 40, 35, MID + Math.sin(orbit) * 40); camera.lookAt(MID, 25.5, MID); eye.copy(camera.position); }
   else { if (zone !== 2) time = (time + dt / CYCLE) % 1; stepPlayer(dt); findPrompt(); if (talking && talking.f.p.distanceTo(player.p) > 5.5 || talking && talking.f.away) { talking.f.talking = false; talking = null; $('talk').hidden = true; } drawHud(dt); music(dt); if ((saveT -= dt) < 0) { saveT = 12; save(); } }
-  stepSky(dt); stepNight(dt); const n = isNight(), who = mode === 'title' ? ghost : player; stepFolk(dt, n, who); stepHollows(dt, n, player, hooks); stepDragon(dt, n, who, zone !== 2, hooks); stepBolts(dt); stepScenery(dt, U.uTime.value, zone); stepShots(dt); stepParticles(dt); stepMotes(dt, camera.position, U.uTime.value, U.uNight.value);
+  stepSky(dt); stepNight(dt); const n = isNight(), who = mode === 'title' ? ghost : player; stepFolk(dt, n, who); stepHollows(dt, n, player, hooks); stepLords(dt, n, who === ghost ? ghost : player, zone, hooks); stepDragon(dt, n, who, zone !== 2, hooks); stepBolts(dt); stepScenery(dt, U.uTime.value, zone); stepShots(dt); stepParticles(dt); stepMotes(dt, camera.position, U.uTime.value, U.uNight.value);
   U.uEye.value.copy(camera.position); dome.position.copy(camera.position); $('wet').style.opacity = mode === 'play' && get(Math.floor(camera.position.x), Math.floor(camera.position.y - .1), Math.floor(camera.position.z)) === B.WATER ? .45 : 0;
   for (const g of GATES) { g.disc.visible = (g.zone === 2) === (zone === 2); g.disc.material.uniforms.uOn.value = g.zone === 2 && spirit && spirit.got.length < 3 ? .3 : 1; }
   buildSome(camera.position.x, camera.position.z, 7); for (const c of chunks) { const v = Math.hypot(c.cx * CS + 8 - camera.position.x, c.cz * CS + 8 - camera.position.z) < 132 && (zoneAt(c.cx * CS, c.cz * CS) === 2) === (zone === 2); if (c.mesh) c.mesh.visible = v; if (c.water) c.water.visible = v; }
 }
-const ghost = { p: V3(MID, 20, MID + 14) };
+const ghost = { p: V3(MID, 20, MID + 14), v: V3(), hp: 0 };
 function start(hot) {
   let s = hot && hot.seed ? hot : null; if (!s) try { s = JSON.parse(localStorage.getItem(SAVE)); } catch (e) { s = null; }
-  setTimeout(() => { addDragon(); buildScenery(); loadWorld(s && s.seed ? s : null); buildHand(); buildSome(MID, MID, 900); $('play').disabled = false; $('play').textContent = s && s.seed ? 'Continue' : 'Begin'; $('fresh').hidden = !(s && s.seed); requestAnimationFrame(frame); }, 30);
+  setTimeout(() => { addDragon(); addLords(); buildScenery(); loadWorld(s && s.seed ? s : null); buildHand(); buildSome(MID, MID, 900); $('play').disabled = false; $('play').textContent = s && s.seed ? 'Continue' : 'Begin'; $('fresh').hidden = !(s && s.seed); requestAnimationFrame(frame); }, 30);
 }
 addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 const hotApi = window.claude && window.claude.hot; if (hotApi && hotApi.snapshot) hotApi.snapshot(() => mode === 'title' ? {} : state());
